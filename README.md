@@ -142,6 +142,41 @@ stages: [switch.stufe_1, switch.stufe_2, switch.stufe_3, switch.stufe_4]   # opt
 
 Die Zeiten der Pläne kann nur ein Administrator-Konto lesen; sonst zeigt die Karte nur den nächsten Wechsel.
 
+## Hausstatus
+
+| Nacht | Tag mit Hinweisen |
+|---|---|
+| ![](screenshots/hausstatus.png) | ![](screenshots/hausstatus-tag.png) |
+
+Alles auf einer Karte:
+
+- Haus im Schnitt: Räume leuchten, wenn das Licht an ist (Tipp auf einen Raum öffnet dessen Ansicht), Außenlampe,
+  PV-Module leuchten je nach Leistung, Akku-Füllstand, Wallbox mit Auto, Lüfterrad nach Lüftungsstufe, offene Tür blinkt rot,
+  Himmel nach Sonnenstand, Außentemperatur
+- Personen mit Bild (grauer, wenn unterwegs)
+- Hinweise: offene Türen, Müll heute/morgen (Waste Collection Schedule), Auto lädt, Akku niedrig – sonst „Alles ruhig“
+- PV, Akku, Temperatur mit Tief/Hoch heute, Lüftung (Tipp öffnet den Verlauf)
+- Licht je Raum schalten, „alle aus“; Geräte schalten; Hausmodi (Automation/Skript/Szene auslösen)
+
+```yaml
+type: custom:hc-home-card
+title: Zuhause
+persons: [person.anna, person.ben]
+temperature: sensor.aussentemperatur
+pv: sensor.pv_leistung
+battery: sensor.akku_ladestand
+ventilation: input_select.lueftung
+car: binary_sensor.auto_angesteckt
+charging: binary_sensor.auto_laedt
+rooms:            # floor: 0 = Erdgeschoss, 1 = Obergeschoss, outside = Außenlampe
+  - { name: Wohnzimmer, short: Wohnen, light: light.wohnzimmer, floor: 0, navigate: /dashboard-eg/wohnzimmer }
+  - { name: Schlafzimmer, light: light.schlafzimmer, floor: 1 }
+  - { name: Terrasse, light: light.terrasse, floor: outside }
+doors:   [{ entity: binary_sensor.terrassentuer, name: Tür Terrasse }]
+devices: [{ entity: media_player.tv, name: TV, icon: tv }]
+modes:   [{ entity: automation.abendstimmung, name: Abendstimmung, icon: moon }]
+```
+
 ## Wecker
 
 ```yaml
@@ -207,7 +242,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste` oder `alarm`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm` oder `home`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 

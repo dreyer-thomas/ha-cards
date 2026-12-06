@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.5.0";
+const HC_VERSION = "0.6.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -45,6 +45,12 @@ const HC_ICONS = {
   lan: "M10,2C8.89,2 8,2.89 8,4V7C8,8.11 8.89,9 10,9H11V11H2V13H6V15H5C3.89,15 3,15.89 3,17V20C3,21.11 3.89,22 5,22H9C10.11,22 11,21.11 11,20V17C11,15.89 10.11,15 9,15H8V13H16V15H15C13.89,15 13,15.89 13,17V20C13,21.11 13.89,22 15,22H19C20.11,22 21,21.11 21,20V17C21,15.89 20.11,15 19,15H18V13H22V11H13V9H14C15.11,9 16,8.11 16,7V4C16,2.89 15.11,2 14,2H10M10,4H14V7H10V4M5,17H9V20H5V17M15,17H19V20H15V17Z",
   fan: "M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z",
   bulb: "M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z",
+  trash: "M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z",
+  power: "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13",
+  tv: "M21,17H3V5H21M21,3H3A2,2 0 0,0 1,5V17A2,2 0 0,0 3,19H8V21H16V19H21A2,2 0 0,0 23,17V5A2,2 0 0,0 21,3Z",
+  speaker: "M12,12A3,3 0 0,0 9,15A3,3 0 0,0 12,18A3,3 0 0,0 15,15A3,3 0 0,0 12,12M12,20A5,5 0 0,1 7,15A5,5 0 0,1 12,10A5,5 0 0,1 17,15A5,5 0 0,1 12,20M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8C10.89,8 10,7.1 10,6C10,4.89 10.89,4 12,4M17,2H7C5.89,2 5,2.89 5,4V20A2,2 0 0,0 7,22H17A2,2 0 0,0 19,20V4C19,2.89 18.1,2 17,2Z",
+  moon: "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
+  carside: "M16,6L19,10H21C22.11,10 23,10.89 23,12V15H21A3,3 0 0,1 18,18A3,3 0 0,1 15,15H9A3,3 0 0,1 6,18A3,3 0 0,1 3,15H1V12C1,10.89 1.89,10 3,10L6,6H16M10.5,7.5H6.75L4.86,10H10.5V7.5M12,7.5V10H17.14L15.25,7.5H12M6,13.5A1.5,1.5 0 0,0 4.5,15A1.5,1.5 0 0,0 6,16.5A1.5,1.5 0 0,0 7.5,15A1.5,1.5 0 0,0 6,13.5M18,13.5A1.5,1.5 0 0,0 16.5,15A1.5,1.5 0 0,0 18,16.5A1.5,1.5 0 0,0 19.5,15A1.5,1.5 0 0,0 18,13.5Z",
   router: "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
 };
 
@@ -2104,6 +2110,268 @@ class HcAlarmCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Hausstatus: alles Wichtige auf einer Karte (Konfiguration über YAML)
+// ---------------------------------------------------------------------------
+class HcHomeCard extends HcBaseCard {
+  static getStubConfig() { return { title: "Zuhause", rooms: [] }; }
+  static getConfigElement() { return document.createElement("hc-home-card-editor"); }
+  _emptyText() { return "Keine Entitäten konfiguriert."; }
+  getCardSize() { return 10; }
+
+  _discover() {
+    const c = this._config, map = {};
+    const one = (k) => { if (c[k]) map[k] = c[k]; };
+    ["temperature", "pv", "battery", "ventilation", "car", "charging"].forEach(one);
+    (c.persons || []).forEach((id, i) => { map[`p${i}`] = id; });
+    (c.rooms || []).forEach((r, i) => { if (r.light) map[`r${i}`] = r.light; });
+    (c.doors || []).forEach((d, i) => { map[`door${i}`] = d.entity || d; });
+    (c.devices || []).forEach((d, i) => { map[`dev${i}`] = d.entity || d; });
+    (c.modes || []).forEach((d, i) => { map[`mode${i}`] = d.entity || d; });
+    if (c.waste !== false) {
+      const w = Object.values(this._hass.entities || {}).find((e) => e.platform === "waste_collection_schedule" && e.entity_id.startsWith("sensor."));
+      if (w) map.waste = w.entity_id;
+    }
+    this._map = map;
+  }
+
+  _wasteSoon() {
+    const st = this._st("waste");
+    if (!st) return null;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let best = null;
+    for (const [k, v] of Object.entries(st.attributes)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+      const [y, m, d] = k.split("-").map(Number);
+      const days = Math.round((new Date(y, m - 1, d) - today) / HC_DAY);
+      if (days >= 0 && days <= 1 && (!best || days < best.days)) best = { days, what: String(v) };
+    }
+    return best;
+  }
+
+  _ven() {
+    const st = this._st("ventilation");
+    if (!st) return { name: null, lv: 0 };
+    const opts = st.attributes.options || [];
+    const i = opts.indexOf(st.state);
+    const lv = i < 0 ? 0 : /^(aus|off)$/i.test(opts[0] || "") ? i : i + 1;
+    return { name: st.state, lv };
+  }
+
+  _render() {
+    this._ensureStats(["temperature"]);
+    const c = this._config;
+    const rooms = (c.rooms || []).map((r, i) => ({ ...r, key: `r${i}`, on: this._on(`r${i}`) === true, na: this._st(`r${i}`)?.state === "unavailable" }));
+    const lightsOn = rooms.filter((r) => r.on);
+    const doors = (c.doors || []).map((d, i) => ({ name: d.name || this._st(`door${i}`)?.attributes.friendly_name, key: `door${i}`, open: this._on(`door${i}`) === true }));
+    const openDoors = doors.filter((d) => d.open);
+    const persons = (c.persons || []).map((id, i) => ({ key: `p${i}`, st: this._st(`p${i}`) })).filter((p) => p.st);
+    const home = persons.filter((p) => p.st.state === "home");
+    const pv = this._num("pv"), bat = this._num("battery");
+    const pvW = pv === null ? null : (this._st("pv").attributes.unit_of_measurement === "kW" ? pv * 1000 : pv);
+    const car = this._on("car"), charging = this._on("charging");
+    const ven = this._ven();
+    const waste = this._wasteSoon();
+    const temp = this._num("temperature");
+    const mm = this._minMaxToday("temperature");
+    // Hinweise, wichtigstes zuerst
+    const notes = [];
+    openDoors.forEach((d) => notes.push(["bad", "door", `${d.name} offen`, d.key]));
+    if (waste) notes.push(["warn", "trash", `${waste.days === 0 ? "Heute" : "Morgen"}: ${waste.what}`, "waste"]);
+    if (charging) notes.push(["ok", "ev", "Auto lädt", "charging"]);
+    else if (car) notes.push(["", "ev", "Auto angesteckt", "car"]);
+    if (bat !== null && bat <= 15) notes.push(["warn", "battery", `Akku ${this._fmt(bat, 0)} %`, "battery"]);
+    const noteHtml = notes.length
+      ? notes.map(([cls, ic, txt, key]) => `<button class="note ${cls} click" data-more="${key}">${hcIcon(ic)}${hcEsc(txt)}</button>`).join("")
+      : `<span class="note calm">${hcIcon("shield")}Alles ruhig</span>`;
+    const roomChips = rooms.map((r) => `<button class="chip ${r.on ? "on" : ""} ${r.na ? "na" : ""}" data-action="toggle:${r.key}" aria-pressed="${r.on}">${hcIcon("bulb")}<span>${hcEsc(r.name)}</span></button>`).join("");
+    const devChips = (c.devices || []).map((d, i) => {
+      const st = this._st(`dev${i}`); const on = st && !["off", "unavailable", "standby", "unknown"].includes(st.state);
+      return `<button class="chip ${on ? "on dev" : ""}" data-action="toggle:dev${i}" aria-pressed="${on}">${hcIcon(d.icon || "power")}<span>${hcEsc(d.name || st?.attributes.friendly_name || "")}</span></button>`;
+    }).join("");
+    const modeBtns = (c.modes || []).map((m, i) => `<button class="modeb" data-action="mode:${i}">${hcIcon(m.icon || "play")}<span>${hcEsc(m.name || "")}</span></button>`).join("");
+    const people = persons.map((p) => {
+      const pic = p.st.attributes.entity_picture;
+      const name = p.st.attributes.friendly_name || "";
+      const at = p.st.state === "home";
+      return `<button class="ava ${at ? "home" : "away"} click" data-more="${p.key}" title="${hcEsc(name)}: ${at ? "zu Hause" : "unterwegs"}">
+        ${pic ? `<img src="${hcEsc(pic)}" alt="">` : `<span>${hcEsc(name.slice(0, 1))}</span>`}<i></i></button>`;
+    }).join("");
+    const presence = persons.length ? (home.length === persons.length ? "alle zu Hause" : home.length ? `${home.map((p) => p.st.attributes.friendly_name).join(", ")} zu Hause` : "niemand zu Hause") : "";
+    return `
+      <div class="hs">
+        <div class="hs__top">
+          <div><div class="hs__title">${hcEsc(c.title || "Zuhause")}</div><div class="hs__sub">${hcEsc(presence)}</div></div>
+          <div class="avas">${people}</div>
+        </div>
+        ${this._heroHome(rooms, openDoors.length > 0, pvW, bat, car, charging, ven, temp)}
+        <div class="notes">${noteHtml}</div>
+        <div class="stats">
+          ${this._stat("sun", pvW === null ? "–" : pvW >= 1000 ? `${this._fmt(pvW / 1000, 1)} kW` : `${this._fmt(pvW, 0)} W`, "PV", "pv", pvW > 50 ? "sun" : "")}
+          ${this._stat("battery", bat === null ? "–" : `${this._fmt(bat, 0)} %`, "Akku", "battery", bat !== null && bat <= 15 ? "low" : "")}
+          ${this._stat("thermo", temp === null ? "–" : `${this._fmt(temp, 1)}°`, mm.min !== null ? `${this._fmt(mm.min, 0)}° / ${this._fmt(mm.max, 0)}°` : "außen", "temperature", "")}
+          ${this._stat("fan", ven.name || "–", "Lüftung", "ventilation", ven.lv ? "fan" : "")}
+        </div>
+        <div class="sec"><div class="sech"><span>Licht</span><span>${lightsOn.length ? `${lightsOn.length} an` : "alles aus"}${lightsOn.length ? ` · <button class="lnk" data-action="alloff">alle aus</button>` : ""}</span></div>
+          <div class="chips">${roomChips}</div></div>
+        ${devChips ? `<div class="sec"><div class="sech"><span>Geräte</span></div><div class="chips">${devChips}</div></div>` : ""}
+        ${modeBtns ? `<div class="sec"><div class="sech"><span>Hausmodus</span></div><div class="modes2">${modeBtns}</div></div>` : ""}
+      </div>`;
+  }
+
+  _stat(icon, value, label, key, cls) {
+    const has = this._map[key];
+    return `<${has ? `button data-more="${key}"` : "div"} class="stat click ${cls}">${hcIcon(icon)}<div><div class="sv">${hcEsc(value)}</div><div class="sl">${hcEsc(label)}</div></div></${has ? "button" : "div"}>`;
+  }
+
+  _heroHome(rooms, doorOpen, pvW, bat, car, charging, ven, temp) {
+    const night = this._hass.states["sun.sun"]?.state !== "above_horizon";
+    const floors = { 1: [], 0: [] }, outside = [];
+    rooms.forEach((r) => { if (r.floor === "outside" || r.floor === "aussen") outside.push(r); else (floors[r.floor === 1 ? 1 : 0]).push(r); });
+    const X0 = 96, W = 208;
+    const roomSvg = (list, y, h) => list.map((r, i) => {
+      const w = W / list.length, x = X0 + i * w;
+      return `<g class="room ${r.on ? "lit" : ""} ${r.na ? "na" : ""} ${r.navigate ? "nav" : ""}" ${r.navigate ? `data-nav="${hcEsc(r.navigate)}"` : ""}>
+        <rect class="rbg" x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" rx="3"/>
+        <rect class="win" x="${x + w / 2 - 12}" y="${y + 12}" width="24" height="18" rx="2"/>
+        <text class="rl" x="${x + w / 2}" y="${y + h - 9}">${hcEsc(r.short || r.name)}</text></g>`;
+    }).join("");
+    const pvA = pvW === null ? 0 : Math.max(0.12, Math.min(1, pvW / 4000));
+    const lamp = outside.map((r, i) => `<g class="post ${r.on ? "lit" : ""}" transform="translate(${40 - i * 16} 0)">
+      ${r.on ? `<ellipse class="pglow" cx="20" cy="150" rx="26" ry="30"/>` : ""}
+      <path class="pole" d="M20 152 V206"/><rect class="pl" x="13" y="144" width="14" height="10" rx="3"/>
+      <text class="rl out" x="20" y="218">${hcEsc(r.short || r.name)}</text></g>`).join("");
+    const b = bat === null ? 0 : Math.max(0, Math.min(100, bat));
+    const fanDur = ven.lv ? (2.4 / ven.lv).toFixed(2) : 0;
+    return `
+      <svg class="hscene ${night ? "night" : "day"}" viewBox="0 0 400 226" role="img" aria-label="Haus">
+        <defs><linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient></defs>
+        <rect x="0" y="0" width="400" height="226" fill="url(#hsky)" rx="0"/>
+        ${night ? `<path class="moon" d="M58 34 a13 13 0 1 0 13 17 a11 11 0 1 1 -13 -17z"/>${[[100, 20], [140, 40], [30, 70], [350, 26], [372, 60], [250, 18]].map(([x, y]) => `<circle class="star" cx="${x}" cy="${y}" r="1.4"/>`).join("")}`
+          : `<circle class="sun" cx="56" cy="44" r="15"/>`}
+        <text class="tbig" x="388" y="40">${temp === null ? "" : `${this._fmt(temp, 1)}°`}</text>
+        ${lamp}
+        <path class="roof" d="M84 90 L200 32 L316 90 Z"/>
+        <g class="pv" style="opacity:${pvA}"><path d="M214 48 L250 66 L250 80 L214 62 Z M254 68 L290 86 L290 90 L268 90 L254 83 Z"/></g>
+        ${pvW !== null && pvW > 50 ? `<path class="ray" d="M70 58 L208 56"/>` : ""}
+        <g class="vfan ${ven.lv ? "spin" : ""}" style="animation-duration:${fanDur}s"><circle cx="160" cy="66" r="9" class="fring"/><path d="${"M160 66 q-2 -8 4 -7 q1 5 -4 7 M160 66 q8 -2 7 4 q-5 1 -7 -4 M160 66 q2 8 -4 7 q-1 -5 4 -7 M160 66 q-8 2 -7 -4 q5 -1 7 4"}"/></g>
+        <rect class="body" x="${X0}" y="90" width="${W}" height="116"/>
+        ${roomSvg(floors[1], 90, 58)}
+        ${roomSvg(floors[0], 148, 58)}
+        <rect class="door ${doorOpen ? "open" : ""}" x="${X0 - 2}" y="168" width="6" height="38" rx="1"/>
+        <g class="batt"><rect x="312" y="150" width="20" height="40" rx="3"/><rect class="bfill ${b <= 15 ? "low" : ""}" x="315" y="${187 - 34 * b / 100}" width="14" height="${34 * b / 100}" rx="1.5"/><rect x="318" y="146" width="8" height="4" rx="1"/></g>
+        <g class="wb"><rect x="346" y="150" width="14" height="22" rx="3"/><circle class="wled ${charging ? "chg" : car ? "conn" : ""}" cx="353" cy="157" r="2.6"/></g>
+        ${car ? `<g class="carico" transform="translate(342 178) scale(1.5)"><path d="${HC_ICONS.carside}"/></g>${charging ? `<path class="flow on" d="M353 172 V182" style="--c:#3ddc84"/>` : ""}` : ""}
+        <line class="ground" x1="0" y1="206" x2="400" y2="206"/>
+      </svg>`;
+  }
+
+  _onClick(ev) {
+    const nav = ev.composedPath().find((n) => n.dataset && n.dataset.nav);
+    if (nav) {
+      history.pushState(null, "", nav.dataset.nav);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    super._onClick(ev);
+  }
+
+  _action(a) {
+    const call = (d, s, data) => this._hass.callService(d, s, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+    if (a.startsWith("toggle:")) {
+      const id = this._map[a.slice(7)];
+      if (id) call("homeassistant", "toggle", { entity_id: id });
+    } else if (a === "alloff") {
+      const ids = (this._config.rooms || []).map((_, i) => this._map[`r${i}`]).filter((id, i) => id && this._on(`r${i}`));
+      if (ids.length) call("homeassistant", "turn_off", { entity_id: ids });
+    } else if (a.startsWith("mode:")) {
+      const id = this._map[`mode${a.slice(5)}`];
+      if (!id) return;
+      const d = id.split(".")[0];
+      if (d === "automation") call("automation", "trigger", { entity_id: id });
+      else if (d === "script") call("script", "turn_on", { entity_id: id });
+      else if (d === "scene") call("scene", "turn_on", { entity_id: id });
+      else call("homeassistant", "toggle", { entity_id: id });
+    }
+  }
+
+  _styles() {
+    return `
+      ha-card { background: radial-gradient(120% 80% at 80% 0%, #2a3d6e 0%, #141c33 55%, #0d1222 100%); color: #e9eefc;
+        --hc-fg: #e9eefc; --hc-fg2: #9aa8c7; --hc-tile: rgba(255,255,255,.06); --divider-color: rgba(255,255,255,.08); }
+      .hs { padding: 16px 16px 14px; }
+      .hs__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+      .hs__title { font-size: 24px; font-weight: 800; letter-spacing: .2px; }
+      .hs__sub { color: var(--hc-fg2); font-size: 14px; margin-top: 2px; }
+      .avas { display: flex; gap: 8px; }
+      .ava { position: relative; width: 40px; height: 40px; border-radius: 50%; overflow: visible; }
+      .ava img, .ava span { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: #33415f; font-weight: 700; box-shadow: 0 0 0 2px rgba(255,255,255,.15); }
+      .ava i { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 2px #141c33; }
+      .ava.away img, .ava.away span { filter: grayscale(1); opacity: .5; } .ava.away i { background: #6b7690; }
+      .hscene { display: block; width: 100%; height: auto; border-radius: 18px; overflow: hidden; }
+      .hscene .s1 { stop-color: #8ec5ff; } .hscene .s2 { stop-color: #d7ecff; }
+      .hscene.night .s1 { stop-color: #0b1530; } .hscene.night .s2 { stop-color: #243a6b; }
+      .hscene .moon { fill: #f5e7b5; } .hscene .star { fill: #fff; opacity: .8; } .hscene .sun { fill: #ffcc4d; filter: drop-shadow(0 0 8px #ffcc4d); }
+      .hscene .tbig { fill: #fff; font: 800 28px system-ui, sans-serif; text-anchor: end; opacity: .92; }
+      .hscene.day .tbig { fill: #14213d; }
+      .hscene .roof { fill: #3a4459; } .hscene.day .roof { fill: #5a6378; }
+      .hscene .pv path { fill: #1c3f7a; stroke: #8fb6ff; stroke-width: 1; }
+      .hscene .ray { stroke: #ffcc4d; stroke-width: 2; stroke-dasharray: 3 7; opacity: .7; animation: hc-flow 1.6s linear infinite; }
+      .hscene .body { fill: #1b2338; } .hscene.day .body { fill: #eef1f6; }
+      .hscene .rbg { fill: #232d48; stroke: rgba(255,255,255,.05); } .hscene.day .rbg { fill: #dfe5ee; stroke: #cbd3df; }
+      .hscene .win { fill: #2f3a57; } .hscene.day .win { fill: #b9cbe2; }
+      .hscene .room.lit .rbg { fill: #4a3b24; } .hscene.day .room.lit .rbg { fill: #fbe7bf; }
+      .hscene .room.lit .win { fill: #ffd27a; filter: drop-shadow(0 0 8px rgba(255,200,100,.9)); }
+      .hscene .room.na { opacity: .45; }
+      .hscene .room.nav { cursor: pointer; } .hscene .room.nav:hover .rbg { stroke: rgba(255,255,255,.35); }
+      .hscene .rl { fill: rgba(255,255,255,.7); font: 600 8.5px system-ui, sans-serif; text-anchor: middle; }
+      .hscene.day .rl { fill: #4b5872; } .hscene .room.lit .rl { fill: #ffe2a8; } .hscene.day .room.lit .rl { fill: #8a5a12; }
+      .hscene .rl.out { fill: rgba(255,255,255,.6); } .hscene.day .rl.out { fill: #4b5872; }
+      .hscene .door { fill: #6b7690; } .hscene .door.open { fill: #ff5f57; filter: drop-shadow(0 0 5px #ff5f57); animation: hc-blink 1.2s steps(2) infinite; }
+      @keyframes hc-blink { 50% { opacity: .35; } }
+      .hscene .pole { stroke: #6b7690; stroke-width: 3; } .hscene .pl { fill: #6b7690; }
+      .hscene .post.lit .pl { fill: #ffd27a; } .hscene .pglow { fill: rgba(255,200,110,.35); filter: blur(8px); }
+      .hscene .batt rect { fill: #2a3450; stroke: #8b96b2; stroke-width: 1.5; } .hscene.day .batt rect { fill: #e5e9f0; }
+      .hscene .batt .bfill { fill: #3ddc84; stroke: none; } .hscene .batt .bfill.low { fill: #ff5f57; }
+      .hscene .wb rect { fill: #e9edf3; stroke: #8b96b2; } .hscene .wled { fill: #6b7690; } .hscene .wled.conn { fill: #4aa3ff; } .hscene .wled.chg { fill: #3ddc84; filter: drop-shadow(0 0 4px #3ddc84); }
+      .hscene .carico path { fill: #c9d3e6; } .hscene.day .carico path { fill: #4b5872; }
+      .hscene .vfan { transform-origin: 160px 66px; } .hscene .vfan .fring { fill: #2a3450; stroke: #8b96b2; } .hscene .vfan path { fill: #c9d3e6; }
+      .hscene .vfan.spin { animation: hc-spin linear infinite; } @keyframes hc-spin { to { transform: rotate(360deg); } }
+      .hscene .ground { stroke: rgba(255,255,255,.25); stroke-width: 2; } .hscene.day .ground { stroke: rgba(60,70,90,.3); }
+      .notes { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+      .note { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.08); font-size: 14px; font-weight: 600; }
+      .note .ic { width: 18px; height: 18px; fill: currentColor; }
+      .note.bad { background: rgba(255,95,87,.18); color: #ff8a84; } .note.warn { background: rgba(240,180,41,.18); color: #ffd36b; }
+      .note.ok { background: rgba(61,220,132,.16); color: #6ef0a5; } .note.calm { color: #9fe3bf; }
+      .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      .stat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.06); text-align: left; min-width: 0; }
+      .stat .ic { fill: #9aa8c7; width: 20px; height: 20px; } .stat.sun .ic { fill: #ffcc4d; } .stat.low .ic { fill: #ff5f57; } .stat.fan .ic { fill: #4aa3ff; }
+      .sv { font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .sl { color: var(--hc-fg2); font-size: 12.5px; white-space: nowrap; }
+      .sec { margin-top: 14px; }
+      .sech { display: flex; justify-content: space-between; align-items: baseline; color: var(--hc-fg2); font-size: 13px; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; }
+      .sech span:nth-child(2) { text-transform: none; letter-spacing: 0; }
+      .lnk { color: #8fb6ff; font-size: 13px; text-decoration: underline; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 14px; background: rgba(255,255,255,.06); font-size: 14px; font-weight: 600; color: #c4cee6; transition: background .15s; }
+      .chip .ic { width: 18px; height: 18px; fill: #6b7690; }
+      .chip:hover { background: rgba(255,255,255,.12); }
+      .chip.on { background: rgba(255,200,100,.2); color: #ffe2a8; } .chip.on .ic { fill: #ffcc4d; filter: drop-shadow(0 0 4px rgba(255,204,77,.8)); }
+      .chip.on.dev { background: rgba(74,163,255,.2); color: #cfe5ff; } .chip.on.dev .ic { fill: #4aa3ff; filter: none; }
+      .chip.na { opacity: .4; }
+      .modes2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+      .modeb { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 14px; font-weight: 700;
+        background: linear-gradient(135deg, rgba(122,90,245,.35), rgba(74,163,255,.25)); }
+      .modeb .ic { fill: #fff; width: 20px; height: 20px; }
+      .modeb:hover { filter: brightness(1.2); } .modeb:active { transform: scale(.98); }
+      .click:hover, .click:focus-visible { background: rgba(255,255,255,.12); }
+      @media (max-width: 420px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (prefers-reduced-motion: reduce) { .hscene .vfan.spin, .hscene .ray, .hscene .door.open { animation: none; } }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -2210,6 +2478,9 @@ class HcVentEditor extends HcSimpleEditor {
 class HcAlarmEditor extends HcSimpleEditor {
   static hint = "Weckzeit (input_datetime), Ein/Aus und die Wochentage (input_boolean …_montag … _sonntag) werden über „Wecker“ im Namen gefunden. Im YAML-Editor: light: switch.… zeigt das Licht im Bild; sonst entity, active, days: [7 Einträge Mo–So], automation.";
 }
+class HcHomeEditor extends HcSimpleEditor {
+  static hint = "Räume, Personen, Geräte und Modi werden im YAML-Editor eingetragen (siehe README): persons, rooms (name, light, floor 0/1/outside, navigate), doors, devices, modes, temperature, pv, battery, ventilation, car, charging.";
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -2222,6 +2493,8 @@ hcDefine("hc-fritzbox-card", HcFritzBoxCard);
 hcDefine("hc-ventilation-card", HcVentilationCard);
 hcDefine("hc-waste-card", HcWasteCard);
 hcDefine("hc-alarm-card", HcAlarmCard);
+hcDefine("hc-home-card", HcHomeCard);
+hcDefine("hc-home-card-editor", HcHomeEditor);
 hcDefine("hc-alarm-card-editor", HcAlarmEditor);
 hcDefine("hc-ventilation-card-editor", HcVentEditor);
 hcDefine("hc-generic-card-editor", HcGenericEditor);
@@ -2234,6 +2507,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-home-card", name: "Hausstatus (ha-cards)", description: "Alles auf einen Blick: Haus mit beleuchteten Räumen, Personen, Hinweise, PV/Akku/Temperatur/Lüftung, Licht, Geräte, Hausmodi." },
   { type: "hc-alarm-card", name: "Wecker (ha-cards)", description: "Weckzeit in 5-Minuten-Schritten, Ein/Aus, Wochentage, nächster Wecker, Licht im Schlafzimmer." },
   { type: "hc-waste-card", name: "Müllabfuhr (ha-cards)", description: "Nächste Abholung je Tonne, Hinweis zum Rausstellen, Zwei-Wochen-Kalender (Waste Collection Schedule)." },
   { type: "hc-fritzbox-card", name: "FRITZ!Box (ha-cards)", description: "Internetverbindung, Durchsatz, Auslastung, Datenmenge heute, Geräte im Netz, WLAN und Gäste-WLAN mit QR-Code." },

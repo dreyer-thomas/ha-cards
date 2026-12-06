@@ -129,6 +129,26 @@ add('input_boolean.wecker_aktiv', A.active ?? 'on', null, {platform:'input_boole
 add('switch.bettlicht', A.light ?? 'off', null, {platform:'homematic', attr:{friendly_name:'Bettlicht'}});
 add('automation.wecker_bettlicht', 'on', null, {platform:'automation', attr:{last_triggered:new Date(now-20*3600e3).toISOString()}});
 if (q.get('card')==='alarm') states['sun.sun'].state = A.day ? 'above_horizon' : 'below_horizon';
+if (q.get('card')==='home') states['sun.sun'].state = (scen.home||{}).day ? 'above_horizon' : 'below_horizon';
+// Hausstatus
+const H = scen.home || {};
+add('person.anna', H.anna ?? 'home', null, {platform:'person', attr:{friendly_name:'Anna'}});
+add('person.ben', H.ben ?? 'not_home', null, {platform:'person', attr:{friendly_name:'Ben'}});
+const HL = H.lights || {};
+for (const [id,n] of [['stube','Wohnzimmer'],['kuche','Küche'],['flur','Flur'],['buro','Arbeitszimmer'],['schlaf','Schlafzimmer'],['gast','Gästezimmer'],['garten','Terrasse']])
+  add(`light.${id}`, HL[id] ?? 'off', null, {platform:'homematic', attr:{friendly_name:n}});
+add('binary_sensor.tur_terrasse', H.door ?? 'off', null, {platform:'homematic', attr:{device_class:'door', friendly_name:'Tür Terrasse'}});
+add('media_player.tv', H.tv ?? 'off', null, {platform:'cast', attr:{friendly_name:'TV'}});
+add('switch.subwoofer', 'off', null, {platform:'shelly', attr:{friendly_name:'Subwoofer'}});
+add('automation.abendstimmung','on',null,{platform:'automation'}); add('automation.tagmodus','on',null,{platform:'automation'});
+add('sensor.pv', H.pv ?? 2350, null, {platform:'x', attr:{unit_of_measurement:'W'}});
+add('sensor.akku', H.bat ?? 64, null, {platform:'x', attr:{unit_of_measurement:'%'}});
+add('binary_sensor.auto', H.car ?? 'on', null, {platform:'x'}); add('binary_sensor.laden', H.chg ?? 'off', null, {platform:'x'});
+const HOMECFG={title:'Zuhause',persons:['person.anna','person.ben'],temperature:'sensor.wetterstation_ch_temperatur',pv:'sensor.pv',battery:'sensor.akku',ventilation:'input_select.lufter_haus',car:'binary_sensor.auto',charging:'binary_sensor.laden',
+ rooms:[{name:'Wohnzimmer',short:'Wohnen',light:'light.stube',floor:0},{name:'Küche',light:'light.kuche',floor:0},{name:'Flur',light:'light.flur',floor:0},{name:'Arbeitszimmer',short:'Arbeit',light:'light.buro',floor:0},
+  {name:'Schlafzimmer',short:'Schlafen',light:'light.schlaf',floor:1},{name:'Gästezimmer',short:'Gäste',light:'light.gast',floor:1},{name:'Terrasse',light:'light.garten',floor:'outside'}],
+ doors:[{entity:'binary_sensor.tur_terrasse',name:'Tür Terrasse'}],devices:[{entity:'media_player.tv',name:'TV',icon:'tv'},{entity:'switch.subwoofer',name:'Subwoofer',icon:'speaker'}],
+ modes:[{entity:'automation.abendstimmung',name:'Abendstimmung',icon:'moon'},{entity:'automation.tagmodus',name:'Tagmodus',icon:'sun'}]};
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -140,7 +160,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
-card.setConfig(q.get('card')==='alarm'?{light:'switch.bettlicht'}:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
+card.setConfig(q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>
