@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.6.0";
+const HC_VERSION = "0.6.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2241,19 +2241,29 @@ class HcHomeCard extends HcBaseCard {
       <path class="pole" d="M20 152 V206"/><rect class="pl" x="13" y="144" width="14" height="10" rx="3"/>
       <text class="rl out" x="20" y="218">${hcEsc(r.short || r.name)}</text></g>`).join("");
     const b = bat === null ? 0 : Math.max(0, Math.min(100, bat));
+    // PV-Module außen auf der linken Dachseite (Sonne links): parallel zur Dachfläche, nach außen versetzt
+    const SUN = [52, 40];
+    const P = (t, d) => [84 + 116 * t - 0.447 * d, 90 - 58 * t - 0.894 * d];
+    const panels = [[0.2, 0.46], [0.5, 0.76]].map(([t0, t1]) => {
+      const q = [P(t0, 1.5), P(t1, 1.5), P(t1, 8), P(t0, 8)];
+      const c = P((t0 + t1) / 2, 4.75);
+      return { d: `M${q.map((x) => `${x[0].toFixed(1)} ${x[1].toFixed(1)}`).join(" L")} Z`, cx: c[0], cy: c[1] };
+    });
+    const sunOn = !night && pvW !== null && pvW > 50;
     const fanDur = ven.lv ? (2.4 / ven.lv).toFixed(2) : 0;
     return `
       <svg class="hscene ${night ? "night" : "day"}" viewBox="0 0 400 226" role="img" aria-label="Haus">
         <defs><linearGradient id="hsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient></defs>
         <rect x="0" y="0" width="400" height="226" fill="url(#hsky)" rx="0"/>
-        ${night ? `<path class="moon" d="M58 34 a13 13 0 1 0 13 17 a11 11 0 1 1 -13 -17z"/>${[[100, 20], [140, 40], [30, 70], [350, 26], [372, 60], [250, 18]].map(([x, y]) => `<circle class="star" cx="${x}" cy="${y}" r="1.4"/>`).join("")}`
-          : `<circle class="sun" cx="56" cy="44" r="15"/>`}
+        ${night ? `<path class="moon" d="M54 30 a13 13 0 1 0 13 17 a11 11 0 1 1 -13 -17z"/>${[[100, 20], [140, 40], [30, 70], [350, 26], [372, 60], [250, 18]].map(([x, y]) => `<circle class="star" cx="${x}" cy="${y}" r="1.4"/>`).join("")}`
+          : `<circle class="sun" cx="52" cy="40" r="15"/>`}
         <text class="tbig" x="388" y="40">${temp === null ? "" : `${this._fmt(temp, 1)}°`}</text>
         ${lamp}
         <path class="roof" d="M84 90 L200 32 L316 90 Z"/>
-        <g class="pv" style="opacity:${pvA}"><path d="M214 48 L250 66 L250 80 L214 62 Z M254 68 L290 86 L290 90 L268 90 L254 83 Z"/></g>
-        ${pvW !== null && pvW > 50 ? `<path class="ray" d="M70 58 L208 56"/>` : ""}
-        <g class="vfan ${ven.lv ? "spin" : ""}" style="animation-duration:${fanDur}s"><circle cx="160" cy="66" r="9" class="fring"/><path d="${"M160 66 q-2 -8 4 -7 q1 5 -4 7 M160 66 q8 -2 7 4 q-5 1 -7 -4 M160 66 q2 8 -4 7 q-1 -5 4 -7 M160 66 q-8 2 -7 -4 q5 -1 7 4"}"/></g>
+        ${panels.map((p) => `<path class="pvp" style="opacity:${pvA}" d="${p.d}"/>`).join("")}
+        ${sunOn ? panels.map((p) => `<path class="ray" d="M${SUN[0]} ${SUN[1]} L${p.cx.toFixed(1)} ${p.cy.toFixed(1)}"/>`).join("") : ""}
+        ${sunOn ? `<circle class="sun" cx="${SUN[0]}" cy="${SUN[1]}" r="15"/>` : ""}
+        <g class="vfan ${ven.lv ? "spin" : ""}" style="animation-duration:${fanDur}s"><circle cx="200" cy="70" r="10" class="fring"/><path d="M200 70 q-2 -9 4.5 -8 q1 5.5 -4.5 8 M200 70 q9 -2 8 4.5 q-5.5 1 -8 -4.5 M200 70 q2 9 -4.5 8 q-1 -5.5 4.5 -8 M200 70 q-9 2 -8 -4.5 q5.5 -1 8 4.5"/></g>
         <rect class="body" x="${X0}" y="90" width="${W}" height="116"/>
         ${roomSvg(floors[1], 90, 58)}
         ${roomSvg(floors[0], 148, 58)}
@@ -2316,8 +2326,8 @@ class HcHomeCard extends HcBaseCard {
       .hscene .tbig { fill: #fff; font: 800 28px system-ui, sans-serif; text-anchor: end; opacity: .92; }
       .hscene.day .tbig { fill: #14213d; }
       .hscene .roof { fill: #3a4459; } .hscene.day .roof { fill: #5a6378; }
-      .hscene .pv path { fill: #1c3f7a; stroke: #8fb6ff; stroke-width: 1; }
-      .hscene .ray { stroke: #ffcc4d; stroke-width: 2; stroke-dasharray: 3 7; opacity: .7; animation: hc-flow 1.6s linear infinite; }
+      .hscene .pvp { fill: #1c3f7a; stroke: #8fb6ff; stroke-width: 1; stroke-linejoin: round; }
+      .hscene .ray { stroke: #ffcc4d; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 3 7; opacity: .75; animation: hc-flow 1.6s linear infinite; }
       .hscene .body { fill: #1b2338; } .hscene.day .body { fill: #eef1f6; }
       .hscene .rbg { fill: #232d48; stroke: rgba(255,255,255,.05); } .hscene.day .rbg { fill: #dfe5ee; stroke: #cbd3df; }
       .hscene .win { fill: #2f3a57; } .hscene.day .win { fill: #b9cbe2; }
@@ -2336,7 +2346,7 @@ class HcHomeCard extends HcBaseCard {
       .hscene .batt .bfill { fill: #3ddc84; stroke: none; } .hscene .batt .bfill.low { fill: #ff5f57; }
       .hscene .wb rect { fill: #e9edf3; stroke: #8b96b2; } .hscene .wled { fill: #6b7690; } .hscene .wled.conn { fill: #4aa3ff; } .hscene .wled.chg { fill: #3ddc84; filter: drop-shadow(0 0 4px #3ddc84); }
       .hscene .carico path { fill: #c9d3e6; } .hscene.day .carico path { fill: #4b5872; }
-      .hscene .vfan { transform-origin: 160px 66px; } .hscene .vfan .fring { fill: #2a3450; stroke: #8b96b2; } .hscene .vfan path { fill: #c9d3e6; }
+      .hscene .vfan { transform-origin: 200px 70px; } .hscene .vfan .fring { fill: #2a3450; stroke: #8b96b2; } .hscene .vfan path { fill: #c9d3e6; }
       .hscene .vfan.spin { animation: hc-spin linear infinite; } @keyframes hc-spin { to { transform: rotate(360deg); } }
       .hscene .ground { stroke: rgba(255,255,255,.25); stroke-width: 2; } .hscene.day .ground { stroke: rgba(60,70,90,.3); }
       .notes { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
