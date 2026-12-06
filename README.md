@@ -142,6 +142,35 @@ stages: [switch.stufe_1, switch.stufe_2, switch.stufe_3, switch.stufe_4]   # opt
 
 Die Zeiten der Pläne kann nur ein Administrator-Konto lesen; sonst zeigt die Karte nur den nächsten Wechsel.
 
+## Wecker
+
+```yaml
+type: custom:hc-alarm-card
+light: switch.bettlicht
+```
+
+| Nacht | Licht an |
+|---|---|
+| ![](screenshots/wecker.png) | ![](screenshots/wecker-licht.png) |
+
+- Schlafzimmer mit Nachttischlampe (leuchtet, wenn das Licht an ist) und Himmel nach Sonnenstand
+- Weckzeit groß, ± 5 Minuten, Tipp auf die Zeit öffnet die Zeitauswahl; Wecker ein/aus
+- Wochentage Mo–So einzeln schaltbar, Kurzwahl „Mo–Fr“, „täglich“, „Sa + So“
+- nächster Wecker („morgen · in 8 h 12 min“), zuletzt geweckt, Lichtstatus
+
+Gedacht für einen Wecker aus Helfern: `input_datetime` (Zeit), `input_boolean` (aktiv) und je Wochentag ein
+`input_boolean` mit Endung `_montag` … `_sonntag`. Die Automation prüft den Wochentag selbst. Gefunden wird
+alles mit „Wecker“ im Namen; sonst angeben:
+
+```yaml
+type: custom:hc-alarm-card
+light: switch.bettlicht          # optional: Licht im Bild und als Kachel
+entity: input_datetime.wecker
+active: input_boolean.wecker_aktiv
+days: [input_boolean.wecker_montag, …, input_boolean.wecker_sonntag]
+automation: automation.wecker_bettlicht
+```
+
 ## Müllabfuhr
 
 ```yaml
@@ -178,7 +207,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent` oder `waste`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste` oder `alarm`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 

@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.4.1";
+const HC_VERSION = "0.5.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -44,6 +44,7 @@ const HC_ICONS = {
   qrcode: "M3,11H5V13H3V11M11,5H13V9H11V5M9,11H13V15H11V13H9V11M15,11H17V13H19V11H21V13H19V15H21V19H19V21H17V19H13V21H11V17H15V15H17V13H15V11M19,19V15H17V19H19M15,3H21V9H15V3M17,5V7H19V5H17M3,3H9V9H3V3M5,5V7H7V5H5M3,15H9V21H3V15M5,17V19H7V17H5Z",
   lan: "M10,2C8.89,2 8,2.89 8,4V7C8,8.11 8.89,9 10,9H11V11H2V13H6V15H5C3.89,15 3,15.89 3,17V20C3,21.11 3.89,22 5,22H9C10.11,22 11,21.11 11,20V17C11,15.89 10.11,15 9,15H8V13H16V15H15C13.89,15 13,15.89 13,17V20C13,21.11 13.89,22 15,22H19C20.11,22 21,21.11 21,20V17C21,15.89 20.11,15 19,15H18V13H22V11H13V9H14C15.11,9 16,8.11 16,7V4C16,2.89 15.11,2 14,2H10M10,4H14V7H10V4M5,17H9V20H5V17M15,17H19V20H15V17Z",
   fan: "M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12.5,2C17,2 17.11,5.57 14.75,6.75C13.76,7.24 13.32,8.29 13.13,9.22C13.61,9.42 14.03,9.73 14.35,10.13C18.05,8.13 22.03,8.92 22.03,12.5C22.03,17 18.46,17.1 17.28,14.73C16.78,13.74 15.72,13.3 14.79,13.11C14.59,13.59 14.28,14 13.88,14.34C15.87,18.03 15.08,22 11.5,22C7,22 6.91,18.42 9.27,17.24C10.25,16.75 10.69,15.71 10.89,14.79C10.4,14.59 9.97,14.27 9.65,13.87C5.96,15.85 2,15.07 2,11.5C2,7 5.56,6.89 6.74,9.26C7.24,10.25 8.29,10.68 9.22,10.87C9.41,10.39 9.73,9.97 10.14,9.65C8.15,5.96 8.94,2 12.5,2Z",
+  bulb: "M12,2A7,7 0 0,0 5,9C5,11.38 6.19,13.47 8,14.74V17A1,1 0 0,0 9,18H15A1,1 0 0,0 16,17V14.74C17.81,13.47 19,11.38 19,9A7,7 0 0,0 12,2M9,21A1,1 0 0,0 10,22H14A1,1 0 0,0 15,21V20H9V21Z",
   router: "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
 };
 
@@ -1913,6 +1914,196 @@ class HcWasteCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Wecker (input_datetime + input_boolean, Wochentage als input_boolean)
+// ---------------------------------------------------------------------------
+const HC_AL_RE = /wecker|alarm|wake/i;
+const HC_WD = [["Mo", "montag", "monday"], ["Di", "dienstag", "tuesday"], ["Mi", "mittwoch", "wednesday"],
+  ["Do", "donnerstag", "thursday"], ["Fr", "freitag", "friday"], ["Sa", "samstag", "saturday"], ["So", "sonntag", "sunday"]];
+
+class HcAlarmCard extends HcBaseCard {
+  static getStubConfig() { return {}; }
+  static getConfigElement() { return document.createElement("hc-alarm-card-editor"); }
+  _emptyText() { return "Kein Wecker gefunden. Im YAML-Editor entity: input_datetime.… angeben."; }
+
+  _discover() {
+    const hass = this._hass, cfg = this._config;
+    const ids = Object.keys(hass.states);
+    const time = cfg.entity || ids.find((id) => id.startsWith("input_datetime.") && HC_AL_RE.test(id) && hass.states[id].attributes.has_time);
+    if (!time) return;
+    const map = { time };
+    const active = cfg.active || ids.find((id) => id.startsWith("input_boolean.") && HC_AL_RE.test(id) && /aktiv|active|enabled|_an$|_on$/.test(id));
+    if (active) map.active = active;
+    const days = cfg.days || HC_WD.map(([, de, en]) => ids.find((id) => id.startsWith("input_boolean.") && HC_AL_RE.test(id)
+      && (id.endsWith(`_${de}`) || id.endsWith(`_${en}`))));
+    days.forEach((id, i) => { if (id) map[`d${i}`] = id; });
+    if (cfg.light) map.light = cfg.light;
+    const auto = cfg.automation || ids.find((id) => id.startsWith("automation.") && HC_AL_RE.test(id));
+    if (auto) map.auto = auto;
+    this._map = map;
+  }
+
+  _hm() {
+    const st = this._st("time");
+    const a = st?.attributes || {};
+    if (Number.isFinite(a.hour)) return [a.hour, a.minute || 0];
+    const m = (st?.state || "").match(/(\d{1,2}):(\d{2})/);
+    return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null;
+  }
+
+  _dayOn(i) {
+    if (!this._map[`d${i}`]) return true; // ohne Wochentags-Schalter: jeden Tag
+    return this._on(`d${i}`) === true;
+  }
+
+  _next() {
+    const hm = this._hm();
+    if (!hm || this._on("active") === false) return null;
+    const now = new Date();
+    for (let d = 0; d < 8; d++) {
+      const t = new Date(now); t.setDate(now.getDate() + d); t.setHours(hm[0], hm[1], 0, 0);
+      if (t > now && this._dayOn((t.getDay() + 6) % 7)) return t;
+    }
+    return null;
+  }
+
+  _in(ms) {
+    const min = Math.round(ms / 60000);
+    if (min < 60) return `in ${min} min`;
+    const h = Math.floor(min / 60);
+    if (h < 24) return `in ${h} h ${min % 60} min`;
+    return `in ${Math.floor(h / 24)} T ${h % 24} h`;
+  }
+
+  _render() {
+    const hm = this._hm();
+    const active = this._on("active");
+    const next = this._next();
+    const anyDay = HC_WD.some((_, i) => this._dayOn(i));
+    const pad = (n) => String(n).padStart(2, "0");
+    let sub;
+    if (active === false) sub = "Wecker aus";
+    else if (!anyDay) sub = "kein Wochentag gewählt";
+    else if (next) {
+      const today = new Date(), tm = new Date(); tm.setDate(today.getDate() + 1);
+      const day = next.toDateString() === today.toDateString() ? "heute" : next.toDateString() === tm.toDateString() ? "morgen"
+        : next.toLocaleDateString(this._lang, { weekday: "long" });
+      sub = `nächster Wecker ${day} · ${this._in(next - Date.now())}`;
+    } else sub = "";
+    const hasDays = HC_WD.some((_, i) => this._map[`d${i}`]);
+    const chips = hasDays ? HC_WD.map(([s], i) => `<button class="day ${this._dayOn(i) ? "on" : ""} ${i > 4 ? "we" : ""}" data-action="day:${i}" aria-pressed="${this._dayOn(i)}">${s}</button>`).join("") : "";
+    const light = this._st("light");
+    const last = this._st("auto")?.attributes.last_triggered;
+    const lastT = last ? Date.parse(last) : NaN;
+    return `
+      ${this._heroAlarm(active !== false && !!next, light?.state === "on")}
+      <div class="main">
+        <div class="alrow">
+          <button class="atm" data-action="minus" aria-label="5 Minuten früher">−</button>
+          <button class="atime click ${active === false ? "off" : ""}" data-more="time" aria-label="Weckzeit einstellen">${hm ? `${pad(hm[0])}<span>:</span>${pad(hm[1])}` : "–"}</button>
+          <button class="atm" data-action="plus" aria-label="5 Minuten später">+</button>
+          ${this._map.active ? `<button class="sw big ${active ? "on" : ""}" data-action="active" role="switch" aria-checked="${active ? "true" : "false"}" aria-label="Wecker ${active ? "ausschalten" : "einschalten"}"><span></span></button>` : ""}
+        </div>
+        <div class="sub center">${hcEsc(sub)}</div>
+        ${hasDays ? `<div class="days">${chips}</div>
+        <div class="presets"><button data-action="preset:work">Mo–Fr</button><button data-action="preset:all">täglich</button><button data-action="preset:weekend">Sa + So</button></div>` : ""}
+        <div class="tiles">
+          ${light ? this._tile("bulb", light.state === "on" ? "an" : "aus", light.attributes.friendly_name || "Licht", light.state === "on" ? "amber" : "", "light") : ""}
+          ${this._map.auto ? this._tile("clock", Number.isFinite(lastT) ? `${new Date(lastT).toLocaleDateString(this._lang, { weekday: "short" })} ${this._clock(lastT)}` : "–", "zuletzt geweckt", "", "auto") : ""}
+        </div>
+      </div>`;
+  }
+
+  _heroAlarm(armed, lightOn) {
+    const night = this._hass.states["sun.sun"]?.state !== "above_horizon";
+    const stars = night ? [[262, 52], [296, 40], [318, 70], [280, 82], [334, 48]].map(([x, y]) => `<circle class="star" cx="${x}" cy="${y}" r="1.6"/>`).join("") : "";
+    return `
+      <div class="hero alarm ${night ? "" : "light"} ${lightOn ? "lit" : ""}">
+        <div class="hero__top"><div class="hero__title">${hcEsc(this._config.title || "Wecker")}</div></div>
+        <svg class="scene" viewBox="0 0 400 190" role="img" aria-label="Schlafzimmer">
+          <rect class="wall" x="0" y="0" width="400" height="177"/>
+          <rect class="window" x="248" y="28" width="104" height="72" rx="4"/>
+          ${stars}
+          ${night ? `<path class="moon" d="M318 44 a12 12 0 1 0 12 16 a10 10 0 1 1 -12 -16z"/>` : `<circle class="sunw" cx="318" cy="56" r="11"/>`}
+          <path class="frame" d="M300 28 V100 M248 64 H352"/>
+          ${lightOn ? `<ellipse class="glow" cx="86" cy="96" rx="70" ry="56"/>` : ""}
+          <path class="shade" d="M72 82 L100 82 L94 66 L78 66 Z"/>
+          <path class="lampstand" d="M86 82 V118 M76 120 H96"/>
+          <rect class="nightstand" x="60" y="120" width="52" height="40" rx="4"/>
+          <rect class="clock" x="98" y="104" width="18" height="16" rx="3"/>
+          <circle class="cdot ${armed ? "on" : ""}" cx="107" cy="112" r="2.4"/>
+          <rect class="headboard" x="126" y="88" width="14" height="72" rx="4"/>
+          <rect class="mattress" x="138" y="122" width="200" height="22" rx="8"/>
+          <path class="blanket" d="M190 118 h146 a6 6 0 0 1 6 6 v14 h-152 z"/>
+          <ellipse class="pillow" cx="164" cy="118" rx="20" ry="8"/>
+          <rect class="legs" x="140" y="144" width="196" height="6" rx="2"/>
+          ${armed && !lightOn ? `<text class="zz" x="178" y="100">z</text><text class="zz z2" x="190" y="88">z</text>` : ""}
+          <line class="ground" x1="0" y1="177" x2="400" y2="177"/>
+        </svg>
+      </div>`;
+  }
+
+  _action(a) {
+    const call = (d, s, data) => this._hass.callService(d, s, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+    if (a === "plus" || a === "minus") {
+      const hm = this._hm(); if (!hm) return;
+      let m = hm[0] * 60 + hm[1] + (a === "plus" ? 5 : -5);
+      m = ((Math.round(m / 5) * 5) % 1440 + 1440) % 1440;
+      const t = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+      call("input_datetime", "set_datetime", { entity_id: this._map.time, time: t });
+    } else if (a === "active") {
+      call("input_boolean", "toggle", { entity_id: this._map.active });
+    } else if (a.startsWith("day:")) {
+      const id = this._map[`d${a.slice(4)}`]; if (id) call("input_boolean", "toggle", { entity_id: id });
+    } else if (a.startsWith("preset:")) {
+      const want = { work: [1, 1, 1, 1, 1, 0, 0], all: [1, 1, 1, 1, 1, 1, 1], weekend: [0, 0, 0, 0, 0, 1, 1] }[a.slice(7)];
+      const on = [], off = [];
+      want.forEach((w, i) => { const id = this._map[`d${i}`]; if (id) (w ? on : off).push(id); });
+      if (on.length) call("input_boolean", "turn_on", { entity_id: on });
+      if (off.length) call("input_boolean", "turn_off", { entity_id: off });
+    }
+  }
+
+  _styles() {
+    return `
+      .hero.alarm { background: linear-gradient(180deg, #1f2a44 0%, #34416a 100%); }
+      .hero.alarm.light { background: linear-gradient(180deg, #e9e1d6 0%, #f2ede6 100%); }
+      .scene .wall { fill: transparent; }
+      .scene .window { fill: #0f1830; stroke: #8892a8; stroke-width: 3; } .hero.light .scene .window { fill: #bfe0f7; stroke: #b9aa96; }
+      .scene .frame { stroke: #8892a8; stroke-width: 3; } .hero.light .scene .frame { stroke: #b9aa96; }
+      .scene .star { fill: #fff; opacity: .85; } .scene .moon { fill: #f5e7b5; } .scene .sunw { fill: #f6c445; }
+      .scene .glow { fill: rgba(255,200,110,.38); filter: blur(10px); }
+      .scene .shade { fill: #d9cbb4; } .hero.lit .scene .shade { fill: #ffd98a; }
+      .scene .lampstand { stroke: #8b7a66; stroke-width: 3; stroke-linecap: round; }
+      .scene .nightstand { fill: #8b6d4f; } .scene .clock { fill: #2b2f36; } .scene .cdot { fill: #555b66; } .scene .cdot.on { fill: #ff7a59; }
+      .scene .headboard { fill: #7b5d43; } .scene .mattress { fill: #e9edf2; } .scene .blanket { fill: #6f8fc7; } .scene .pillow { fill: #ffffff; }
+      .scene .legs { fill: #7b5d43; }
+      .scene .zz { fill: rgba(255,255,255,.75); font: 700 13px system-ui, sans-serif; animation: hc-z 3s ease-in-out infinite; }
+      .scene .zz.z2 { font-size: 10px; animation-delay: 1.2s; } .hero.light .scene .zz { fill: rgba(60,70,90,.55); }
+      @keyframes hc-z { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+      .scene .ground { stroke: rgba(255,255,255,.18); } .hero.light .scene .ground { stroke: rgba(80,90,105,.2); }
+      .alrow { display: grid; grid-template-columns: 44px 1fr 44px auto; align-items: center; gap: 10px; }
+      .atime { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -1px; text-align: center; border-radius: 16px; padding: 6px 0; font-variant-numeric: tabular-nums; }
+      .atime span { opacity: .5; } .atime.off { opacity: .4; }
+      .atm { width: 44px; height: 44px; border-radius: 50%; background: var(--hc-tile); font-size: 26px; font-weight: 600; line-height: 1; }
+      .atm:hover { background: color-mix(in srgb, var(--hc-fg) 14%, transparent); }
+      .sub.center { text-align: center; margin-top: 8px; }
+      .sw { position: relative; width: 48px; height: 28px; border-radius: 999px; background: var(--hc-track); transition: background .2s; }
+      .sw span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+      .sw.on { background: var(--hc-blue); } .sw.on span { transform: translateX(20px); }
+      .sw.big { width: 56px; height: 32px; } .sw.big span { width: 26px; height: 26px; } .sw.big.on span { transform: translateX(24px); }
+      .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 18px 0 8px; }
+      .day { height: 42px; border-radius: 12px; background: var(--hc-tile); font-weight: 700; color: var(--hc-fg2); }
+      .day.on { background: var(--hc-blue); color: #fff; } .day.we.on { background: #7a5af5; }
+      .presets { display: flex; gap: 8px; justify-content: center; }
+      .presets button { font-size: 13px; color: var(--hc-fg2); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--divider-color, #e1e6ee); }
+      .presets button:hover { color: var(--hc-fg); border-color: var(--hc-fg2); }
+      @media (prefers-reduced-motion: reduce) { .scene .zz { animation: none; } }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -2016,6 +2207,9 @@ class HcVentEditor extends HcSimpleEditor {
   static hint = "Modus, Zeitpläne („…plan Normal“) und Relais werden über den Namen „Lüftung“ gefunden. Sonst im YAML-Editor angeben: entity, schedules: { Normal: schedule.… }, stages: [switch.…], battery.";
 }
 
+class HcAlarmEditor extends HcSimpleEditor {
+  static hint = "Weckzeit (input_datetime), Ein/Aus und die Wochentage (input_boolean …_montag … _sonntag) werden über „Wecker“ im Namen gefunden. Im YAML-Editor: light: switch.… zeigt das Licht im Bild; sonst entity, active, days: [7 Einträge Mo–So], automation.";
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -2027,6 +2221,8 @@ hcDefine("hc-printer-card", HcPrinterCard);
 hcDefine("hc-fritzbox-card", HcFritzBoxCard);
 hcDefine("hc-ventilation-card", HcVentilationCard);
 hcDefine("hc-waste-card", HcWasteCard);
+hcDefine("hc-alarm-card", HcAlarmCard);
+hcDefine("hc-alarm-card-editor", HcAlarmEditor);
 hcDefine("hc-ventilation-card-editor", HcVentEditor);
 hcDefine("hc-generic-card-editor", HcGenericEditor);
 hcDefine("hc-wallbox-card-editor", HcWallboxEditor);
@@ -2038,6 +2234,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-alarm-card", name: "Wecker (ha-cards)", description: "Weckzeit in 5-Minuten-Schritten, Ein/Aus, Wochentage, nächster Wecker, Licht im Schlafzimmer." },
   { type: "hc-waste-card", name: "Müllabfuhr (ha-cards)", description: "Nächste Abholung je Tonne, Hinweis zum Rausstellen, Zwei-Wochen-Kalender (Waste Collection Schedule)." },
   { type: "hc-fritzbox-card", name: "FRITZ!Box (ha-cards)", description: "Internetverbindung, Durchsatz, Auslastung, Datenmenge heute, Geräte im Netz, WLAN und Gäste-WLAN mit QR-Code." },
 ]) if (!window.customCards.some((x) => x.type === c.type)) window.customCards.push({ ...c, preview: true });

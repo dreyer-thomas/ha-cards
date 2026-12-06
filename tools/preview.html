@@ -120,6 +120,15 @@ const loc=(n)=>{const d=new Date(); d.setDate(d.getDate()+n); return `${d.getFul
 const off=M.off??3;
 const wattr={[loc(off)]:'Biomüll',[loc(off+1)]:'Gelbe Tonne',[loc(off+7)]:'Biomüll',[loc(off+10)]:'Restmüll',[loc(off+14)]:'Biomüll, Papiertonne',[loc(off+15)]:'Gelbe Tonne',[loc(off+24)]:'Restmüll'};
 for (const n of ['restmull','gelbe_tonne','papiertonne','biotonne']) add(`sensor.${n}`, off, 'waste', {platform:'waste_collection_schedule', attr:{...wattr, friendly_name:`Waste Collection Schedule ${n}`}});
+// Wecker (input_datetime + input_boolean je Wochentag)
+const A = scen.alarm || {};
+const [ah,am]=(A.time||'06:30').split(':').map(Number);
+add('input_datetime.wecker', `${String(ah).padStart(2,'0')}:${String(am).padStart(2,'0')}:00`, null, {platform:'input_datetime', attr:{has_date:false,has_time:true,hour:ah,minute:am,second:0,friendly_name:'Wecker'}});
+add('input_boolean.wecker_aktiv', A.active ?? 'on', null, {platform:'input_boolean'});
+['montag','dienstag','mittwoch','donnerstag','freitag','samstag','sonntag'].forEach((d,i)=>add(`input_boolean.wecker_${d}`, (A.days||'1111100')[i]==='1'?'on':'off', null, {platform:'input_boolean'}));
+add('switch.bettlicht', A.light ?? 'off', null, {platform:'homematic', attr:{friendly_name:'Bettlicht'}});
+add('automation.wecker_bettlicht', 'on', null, {platform:'automation', attr:{last_triggered:new Date(now-20*3600e3).toISOString()}});
+if (q.get('card')==='alarm') states['sun.sun'].state = A.day ? 'above_horizon' : 'below_horizon';
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -131,7 +140,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
-card.setConfig({}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
+card.setConfig(q.get('card')==='alarm'?{light:'switch.bettlicht'}:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>
