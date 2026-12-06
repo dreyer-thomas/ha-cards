@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.6.1";
+const HC_VERSION = "0.6.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -51,6 +51,7 @@ const HC_ICONS = {
   speaker: "M12,12A3,3 0 0,0 9,15A3,3 0 0,0 12,18A3,3 0 0,0 15,15A3,3 0 0,0 12,12M12,20A5,5 0 0,1 7,15A5,5 0 0,1 12,10A5,5 0 0,1 17,15A5,5 0 0,1 12,20M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8C10.89,8 10,7.1 10,6C10,4.89 10.89,4 12,4M17,2H7C5.89,2 5,2.89 5,4V20A2,2 0 0,0 7,22H17A2,2 0 0,0 19,20V4C19,2.89 18.1,2 17,2Z",
   moon: "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
   carside: "M16,6L19,10H21C22.11,10 23,10.89 23,12V15H21A3,3 0 0,1 18,18A3,3 0 0,1 15,15H9A3,3 0 0,1 6,18A3,3 0 0,1 3,15H1V12C1,10.89 1.89,10 3,10L6,6H16M10.5,7.5H6.75L4.86,10H10.5V7.5M12,7.5V10H17.14L15.25,7.5H12M6,13.5A1.5,1.5 0 0,0 4.5,15A1.5,1.5 0 0,0 6,16.5A1.5,1.5 0 0,0 7.5,15A1.5,1.5 0 0,0 6,13.5M18,13.5A1.5,1.5 0 0,0 16.5,15A1.5,1.5 0 0,0 18,16.5A1.5,1.5 0 0,0 19.5,15A1.5,1.5 0 0,0 18,13.5Z",
+  star: "M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z",
   router: "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
 };
 
@@ -2127,6 +2128,10 @@ class HcHomeCard extends HcBaseCard {
     (c.doors || []).forEach((d, i) => { map[`door${i}`] = d.entity || d; });
     (c.devices || []).forEach((d, i) => { map[`dev${i}`] = d.entity || d; });
     (c.modes || []).forEach((d, i) => { map[`mode${i}`] = d.entity || d; });
+    (c.programs || []).forEach((p, i) => {
+      if (p.schedule) map[`prog${i}`] = p.schedule;
+      [].concat(p.active || []).forEach((id, j) => { map[`prog${i}_a${j}`] = id; });
+    });
     if (c.waste !== false) {
       const w = Object.values(this._hass.entities || {}).find((e) => e.platform === "waste_collection_schedule" && e.entity_id.startsWith("sensor."));
       if (w) map.waste = w.entity_id;
@@ -2188,6 +2193,7 @@ class HcHomeCard extends HcBaseCard {
       const st = this._st(`dev${i}`); const on = st && !["off", "unavailable", "standby", "unknown"].includes(st.state);
       return `<button class="chip ${on ? "on dev" : ""}" data-action="toggle:dev${i}" aria-pressed="${on}">${hcIcon(d.icon || "power")}<span>${hcEsc(d.name || st?.attributes.friendly_name || "")}</span></button>`;
     }).join("");
+    const progs = this._programs();
     const modeBtns = (c.modes || []).map((m, i) => `<button class="modeb" data-action="mode:${i}">${hcIcon(m.icon || "play")}<span>${hcEsc(m.name || "")}</span></button>`).join("");
     const people = persons.map((p) => {
       const pic = p.st.attributes.entity_picture;
@@ -2203,7 +2209,7 @@ class HcHomeCard extends HcBaseCard {
           <div><div class="hs__title">${hcEsc(c.title || "Zuhause")}</div><div class="hs__sub">${hcEsc(presence)}</div></div>
           <div class="avas">${people}</div>
         </div>
-        ${this._heroHome(rooms, openDoors.length > 0, pvW, bat, car, charging, ven, temp)}
+        ${this._heroHome(rooms, openDoors.length > 0, pvW, bat, car, charging, ven, temp, progs.some((p) => p.on))}
         <div class="notes">${noteHtml}</div>
         <div class="stats">
           ${this._stat("sun", pvW === null ? "–" : pvW >= 1000 ? `${this._fmt(pvW / 1000, 1)} kW` : `${this._fmt(pvW, 0)} W`, "PV", "pv", pvW > 50 ? "sun" : "")}
@@ -2214,16 +2220,40 @@ class HcHomeCard extends HcBaseCard {
         <div class="sec"><div class="sech"><span>Licht</span><span>${lightsOn.length ? `${lightsOn.length} an` : "alles aus"}${lightsOn.length ? ` · <button class="lnk" data-action="alloff">alle aus</button>` : ""}</span></div>
           <div class="chips">${roomChips}</div></div>
         ${devChips ? `<div class="sec"><div class="sech"><span>Geräte</span></div><div class="chips">${devChips}</div></div>` : ""}
+        ${progs.map((p) => `<div class="sec"><div class="sech"><span>${hcEsc(p.name)}</span></div>
+          <button class="prog ${p.on ? "on" : ""} click" data-more="prog${p.i}">${hcIcon(p.icon)}<div><div class="pv2">${p.on ? "an" : "aus"}</div><div class="pl2">${hcEsc(p.when)}</div></div></button></div>`).join("")}
         ${modeBtns ? `<div class="sec"><div class="sech"><span>Hausmodus</span></div><div class="modes2">${modeBtns}</div></div>` : ""}
       </div>`;
   }
 
   _stat(icon, value, label, key, cls) {
+    const link = (this._config.links || {})[key];
     const has = this._map[key];
-    return `<${has ? `button data-more="${key}"` : "div"} class="stat click ${cls}">${hcIcon(icon)}<div><div class="sv">${hcEsc(value)}</div><div class="sl">${hcEsc(label)}</div></div></${has ? "button" : "div"}>`;
+    const attr = link ? `button data-nav="${hcEsc(link)}"` : has ? `button data-more="${key}"` : "div";
+    const tag = link || has ? "button" : "div";
+    return `<${attr} class="stat click ${cls}">${hcIcon(icon)}<div><div class="sv">${hcEsc(value)}</div><div class="sl">${hcEsc(label)}</div></div></${tag}>`;
   }
 
-  _heroHome(rooms, doorOpen, pvW, bat, car, charging, ven, temp) {
+  // Programme (z. B. Weihnachtsbeleuchtung): Zeitplan an/aus und nächster Wechsel; nur sichtbar, solange aktiv
+  _programs() {
+    return (this._config.programs || []).map((p, i) => {
+      const act = [].concat(p.active || []).map((_, j) => this._st(`prog${i}_a${j}`)).filter(Boolean);
+      if (act.length && !act.some((st) => st.state === "on")) return null;
+      const st = this._st(`prog${i}`);
+      if (!st) return null;
+      const on = st.state === "on";
+      const t = Date.parse(st.attributes.next_event || "");
+      let when = "";
+      if (Number.isFinite(t)) {
+        const d = new Date(t), today = new Date(), tm = new Date(); tm.setDate(today.getDate() + 1);
+        const day = d.toDateString() === today.toDateString() ? "" : d.toDateString() === tm.toDateString() ? "morgen " : `${d.toLocaleDateString(this._lang, { weekday: "short" })} `;
+        when = `geht ${day}um ${this._clock(t)} Uhr ${on ? "aus" : "an"}`;
+      }
+      return { i, name: p.name || st.attributes.friendly_name, icon: p.icon || "star", on, when };
+    }).filter(Boolean);
+  }
+
+  _heroHome(rooms, doorOpen, pvW, bat, car, charging, ven, temp, festive) {
     const night = this._hass.states["sun.sun"]?.state !== "above_horizon";
     const floors = { 1: [], 0: [] }, outside = [];
     rooms.forEach((r) => { if (r.floor === "outside" || r.floor === "aussen") outside.push(r); else (floors[r.floor === 1 ? 1 : 0]).push(r); });
@@ -2264,6 +2294,7 @@ class HcHomeCard extends HcBaseCard {
         ${sunOn ? panels.map((p) => `<path class="ray" d="M${SUN[0]} ${SUN[1]} L${p.cx.toFixed(1)} ${p.cy.toFixed(1)}"/>`).join("") : ""}
         ${sunOn ? `<circle class="sun" cx="${SUN[0]}" cy="${SUN[1]}" r="15"/>` : ""}
         <g class="vfan ${ven.lv ? "spin" : ""}" style="animation-duration:${fanDur}s"><circle cx="200" cy="70" r="10" class="fring"/><path d="M200 70 q-2 -9 4.5 -8 q1 5.5 -4.5 8 M200 70 q9 -2 8 4.5 q-5.5 1 -8 -4.5 M200 70 q2 9 -4.5 8 q-1 -5.5 4.5 -8 M200 70 q-9 2 -8 -4.5 q5.5 -1 8 4.5"/></g>
+        ${festive ? `<path class="xstar" d="M200 12 l3.5 8 8.5 .8 -6.5 5.6 2 8.4 -7.5 -4.5 -7.5 4.5 2 -8.4 -6.5 -5.6 8.5 -.8z"/>` : ""}
         <rect class="body" x="${X0}" y="90" width="${W}" height="116"/>
         ${roomSvg(floors[1], 90, 58)}
         ${roomSvg(floors[0], 148, 58)}
@@ -2370,6 +2401,13 @@ class HcHomeCard extends HcBaseCard {
       .chip.on { background: rgba(255,200,100,.2); color: #ffe2a8; } .chip.on .ic { fill: #ffcc4d; filter: drop-shadow(0 0 4px rgba(255,204,77,.8)); }
       .chip.on.dev { background: rgba(74,163,255,.2); color: #cfe5ff; } .chip.on.dev .ic { fill: #4aa3ff; filter: none; }
       .chip.na { opacity: .4; }
+      .prog { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.06); text-align: left; }
+      .prog .ic { width: 26px; height: 26px; fill: #6b7690; }
+      .prog.on { background: linear-gradient(135deg, rgba(214,51,79,.35), rgba(255,196,77,.22)); }
+      .prog.on .ic { fill: #ffd27a; filter: drop-shadow(0 0 6px rgba(255,210,122,.9)); }
+      .pv2 { font-size: 17px; font-weight: 800; } .pl2 { color: var(--hc-fg2); font-size: 13.5px; }
+      .hscene .xstar { fill: #ffd27a; filter: drop-shadow(0 0 6px #ffd27a); animation: hc-twinkle 2.4s ease-in-out infinite; }
+      @keyframes hc-twinkle { 50% { opacity: .55; } }
       .modes2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
       .modeb { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 14px; font-weight: 700;
         background: linear-gradient(135deg, rgba(122,90,245,.35), rgba(74,163,255,.25)); }

@@ -140,7 +140,7 @@ for (const [id,n] of [['stube','Wohnzimmer'],['kuche','Küche'],['flur','Flur'],
 add('binary_sensor.tur_terrasse', H.door ?? 'off', null, {platform:'homematic', attr:{device_class:'door', friendly_name:'Tür Terrasse'}});
 add('media_player.tv', H.tv ?? 'off', null, {platform:'cast', attr:{friendly_name:'TV'}});
 add('switch.subwoofer', 'off', null, {platform:'shelly', attr:{friendly_name:'Subwoofer'}});
-add('automation.abendstimmung','on',null,{platform:'automation'}); add('automation.tagmodus','on',null,{platform:'automation'});
+add('automation.abendstimmung','on',null,{platform:'automation'}); add('schedule.weihnachten', H.xmas ?? 'on', null, {platform:'schedule', attr:{friendly_name:'Weihnachtsbeleuchtung', next_event:new Date(now+2.5*3600e3).toISOString()}}); add('automation.weihnachten_an', H.xmasActive ?? 'on', null, {platform:'automation'}); add('automation.tagmodus','on',null,{platform:'automation'});
 add('sensor.pv', H.pv ?? 2350, null, {platform:'x', attr:{unit_of_measurement:'W'}});
 add('sensor.akku', H.bat ?? 64, null, {platform:'x', attr:{unit_of_measurement:'%'}});
 add('binary_sensor.auto', H.car ?? 'on', null, {platform:'x'}); add('binary_sensor.laden', H.chg ?? 'off', null, {platform:'x'});
@@ -148,7 +148,8 @@ const HOMECFG={title:'Zuhause',persons:['person.anna','person.ben'],temperature:
  rooms:[{name:'Wohnzimmer',short:'Wohnen',light:'light.stube',floor:0},{name:'Küche',light:'light.kuche',floor:0},{name:'Flur',light:'light.flur',floor:0},{name:'Arbeitszimmer',short:'Arbeit',light:'light.buro',floor:0},
   {name:'Schlafzimmer',short:'Schlafen',light:'light.schlaf',floor:1},{name:'Gästezimmer',short:'Gäste',light:'light.gast',floor:1},{name:'Terrasse',light:'light.garten',floor:'outside'}],
  doors:[{entity:'binary_sensor.tur_terrasse',name:'Tür Terrasse'}],devices:[{entity:'media_player.tv',name:'TV',icon:'tv'},{entity:'switch.subwoofer',name:'Subwoofer',icon:'speaker'}],
- modes:[{entity:'automation.abendstimmung',name:'Abendstimmung',icon:'moon'},{entity:'automation.tagmodus',name:'Tagmodus',icon:'sun'}]};
+ programs:[{name:'Weihnachtsbeleuchtung',schedule:'schedule.weihnachten',active:'automation.weihnachten_an',icon:'star'}],
+ links:{pv:'/energie',battery:'/energie',temperature:'/wetter',ventilation:'/lueftung'}};
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});

@@ -157,6 +157,9 @@ Alles auf einer Karte:
 - Hinweise: offene Türen, Müll heute/morgen (Waste Collection Schedule), Auto lädt, Akku niedrig – sonst „Alles ruhig“
 - PV, Akku, Temperatur mit Tief/Hoch heute, Lüftung (Tipp öffnet den Verlauf)
 - Licht je Raum schalten, „alle aus“; Geräte schalten; Hausmodi (Automation/Skript/Szene auslösen)
+- Programme wie die Weihnachtsbeleuchtung: an/aus und wann sie das nächste Mal an- oder ausgeht; nur sichtbar,
+  solange die zugehörige Automation eingeschaltet ist (Stern am Giebel, wenn an)
+- Sprungziele für PV, Akku, Temperatur und Lüftung über `links`
 
 ```yaml
 type: custom:hc-home-card
@@ -175,6 +178,9 @@ rooms:            # floor: 0 = Erdgeschoss, 1 = Obergeschoss, outside = Außenla
 doors:   [{ entity: binary_sensor.terrassentuer, name: Tür Terrasse }]
 devices: [{ entity: media_player.tv, name: TV, icon: tv }]
 modes:   [{ entity: automation.abendstimmung, name: Abendstimmung, icon: moon }]
+programs:
+  - { name: Weihnachtsbeleuchtung, schedule: schedule.weihnachten, active: automation.weihnachten_an, icon: star }
+links:   { pv: /dashboard-technik/energie, battery: /dashboard-technik/energie, temperature: /dashboard-technik/wetter, ventilation: /dashboard-technik/luftung }
 ```
 
 ## Wecker
