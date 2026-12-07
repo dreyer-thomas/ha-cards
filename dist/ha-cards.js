@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.2";
+const HC_VERSION = "0.7.3";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2507,7 +2507,8 @@ class HcCameraCard extends HcBaseCard {
     this._hass.callService("button", "press", { entity_id: start }).then(() => {
       const t0 = Date.now();
       const wait = () => {
-        if (this._streaming(i) || Date.now() - t0 > 15000) { setTimeout(open, 1500); return; }
+        // Home Assistant braucht nach Stream-Beginn einige Sekunden bis zum ersten Schlüsselbild, sonst bleibt die Ansicht schwarz
+        if (this._streaming(i) || Date.now() - t0 > 15000) { setTimeout(open, (this._config.open_delay ?? 6) * 1000); return; }
         setTimeout(wait, 500);
       };
       wait();
@@ -2519,6 +2520,19 @@ class HcCameraCard extends HcBaseCard {
     }
   }
 
+  // laufende Streams: Kachelbild alle 2 s aus dem Kamerabild erneuern (ohne Flackern: erst laden, dann tauschen)
+  _tickLive() {
+    const imgs = this.shadowRoot ? [...this.shadowRoot.querySelectorAll("img[data-live]")] : [];
+    if (!imgs.length) { clearInterval(this._tick); this._tick = null; return; }
+    for (const el of imgs) {
+      const pre = new Image();
+      pre.onload = () => { el.src = pre.src; el.style.visibility = ""; };
+      pre.src = `${el.dataset.live}&t=${Date.now()}`;
+    }
+  }
+
+  disconnectedCallback() { clearInterval(this._tick); this._tick = null; }
+
   _stop(i) {
     const stop = this._map[`c${i}_stop`];
     if (stop) this._hass.callService("button", "press", { entity_id: stop });
@@ -2527,6 +2541,7 @@ class HcCameraCard extends HcBaseCard {
 
   _render() {
     const cams = this._cams || [];
+    if (cams.some((c) => this._streaming(c.i)) && !this._tick) this._tick = setInterval(() => this._tickLive(), 2000);
     const alarm = this._st("alarm");
     const aState = alarm?.state;
     const triggered = aState === "triggered";
@@ -2538,7 +2553,7 @@ class HcCameraCard extends HcBaseCard {
       const streaming = this._streaming(i);
       // Eufy-Cloud-Vorschaubilder sind verschlüsselt und oft unbrauchbar: Kamerabild nur während eines Streams (dann ein echtes Standbild)
       const src = hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}`
-        : streaming && cam?.attributes.entity_picture ? `${cam.attributes.entity_picture}&t=${Math.floor(Date.now() / 20000)}` : "";
+        : streaming && cam?.attributes.entity_picture ? cam.attributes.entity_picture : "";
       const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
       const ev = this._event(i);
       const bat = this._num(`c${i}_battery`);
@@ -2552,7 +2567,7 @@ class HcCameraCard extends HcBaseCard {
       const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${hcEsc(wRaw)}">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
       const starting = this._starting?.[i] && Date.now() - this._starting[i] < 20000 && !streaming;
       return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-action="live:${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
-        ${src ? `<img src="${hcEsc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+        ${src ? `<img src="${hcEsc(src)}" alt="" ${streaming && !hasImg ? `data-live="${hcEsc(src)}"` : ""} onerror="this.style.visibility='hidden'">` : ""}
         <div class="ph">${hcIcon("cctv")}</div>
         <div class="shade"></div>
         <div class="ctop">${streaming ? `<span class="livebox"><span class="live">LIVE</span><span class="stopb" data-action="stop:${i}" role="button" aria-label="Livebild beenden">${hcIcon("stop")}</span></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
