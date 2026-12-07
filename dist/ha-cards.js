@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.6.2";
+const HC_VERSION = "0.7.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -52,6 +52,11 @@ const HC_ICONS = {
   moon: "M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z",
   carside: "M16,6L19,10H21C22.11,10 23,10.89 23,12V15H21A3,3 0 0,1 18,18A3,3 0 0,1 15,15H9A3,3 0 0,1 6,18A3,3 0 0,1 3,15H1V12C1,10.89 1.89,10 3,10L6,6H16M10.5,7.5H6.75L4.86,10H10.5V7.5M12,7.5V10H17.14L15.25,7.5H12M6,13.5A1.5,1.5 0 0,0 4.5,15A1.5,1.5 0 0,0 6,16.5A1.5,1.5 0 0,0 7.5,15A1.5,1.5 0 0,0 6,13.5M18,13.5A1.5,1.5 0 0,0 16.5,15A1.5,1.5 0 0,0 18,16.5A1.5,1.5 0 0,0 19.5,15A1.5,1.5 0 0,0 18,13.5Z",
   star: "M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z",
+  cctv: "M18.15,4.94C17.77,4.91 17.37,5 17,5.2L8.35,10.2C7.39,10.76 7.07,12 7.62,12.94L9.12,15.53C9.67,16.5 10.89,16.82 11.85,16.27L13.65,15.23C13.92,15.69 14.32,16.06 14.81,16.27V18.04C14.81,19.13 15.7,20 16.81,20H22V18.04H16.81V16.27C17.72,15.87 18.31,14.97 18.31,14C18.31,13.54 18.19,13.11 17.97,12.73L20.5,11.27C21.47,10.71 21.8,9.5 21.24,8.53L19.74,5.94C19.4,5.34 18.79,5 18.15,4.94M6.22,13.17L2,13.87L2.75,15.17L4.75,18.63L5.5,19.93L8.22,16.63L6.22,13.17Z",
+  account: "M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z",
+  motion: "M13.5,5.5C14.59,5.5 15.5,4.58 15.5,3.5C15.5,2.38 14.59,1.5 13.5,1.5C12.39,1.5 11.5,2.38 11.5,3.5C11.5,4.58 12.39,5.5 13.5,5.5M9.89,19.38L10.89,15L13,17V23H15V15.5L12.89,13.5L13.5,10.5C14.79,12 16.79,13 19,13V11C17.09,11 15.5,10 14.69,8.58L13.69,7C13.29,6.38 12.69,6 12,6C11.69,6 11.5,6.08 11.19,6.08L6,8.28V13H8V9.58L9.79,8.88L8.19,17L3.29,16L2.89,18L9.89,19.38Z",
+  home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
+  shieldoff: "M1,4.27L2.28,3L21,21.72L19.73,23L17.08,20.35C15.65,21.5 13.9,22.43 12,23C6.84,21.74 3,16.55 3,11V5.27L1,4.27M12,1L21,5V11C21,13.13 20.43,15.18 19.46,16.97L5.84,3.35L12,1Z",
   router: "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
 };
 
@@ -2420,6 +2425,170 @@ class HcHomeCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Kameras (Integration eufy_security; andere Kameras über cameras:)
+// ---------------------------------------------------------------------------
+const HC_CAM_ROLES = {
+  image: /^image\..*_event_image$/, motion: /^binary_sensor\..*_motion_detected$/, person: /^binary_sensor\..*_person_detected$/,
+  battery: /^sensor\..*_battery_percentage$/, wifi: /^sensor\..*_wifi_signal_level$/, stream: /^sensor\..*_stream_status$/,
+  enabled: /^switch\..*_camera_enabled$/, who: /^sensor\..*_person_name$/,
+};
+const HC_ALARM_MODES = [["disarmed", "Aus", "alarm_disarm", "shieldoff"], ["armed_home", "Zuhause", "alarm_arm_home", "home"], ["armed_away", "Abwesend", "alarm_arm_away", "shield"]];
+
+class HcCameraCard extends HcBaseCard {
+  static getStubConfig() { return {}; }
+  static getConfigElement() { return document.createElement("hc-generic-card-editor"); }
+  _emptyText() { return "Keine Kameras gefunden (Integration „Eufy Security“ oder cameras: angeben)."; }
+  getCardSize() { return 9; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const platform = c.platform || "eufy_security";
+    const all = Object.values(hass.entities || {});
+    const ents = all.filter((e) => e.platform === platform);
+    let camIds = c.cameras || ents.filter((e) => e.entity_id.startsWith("camera.")).map((e) => e.entity_id);
+    if (!camIds.length) return;
+    const map = {}, cams = [];
+    camIds.forEach((id, i) => {
+      const reg = hass.entities[id];
+      const own = reg ? all.filter((e) => e.device_id && e.device_id === reg.device_id) : [];
+      map[`c${i}`] = id;
+      for (const [role, re] of Object.entries(HC_CAM_ROLES)) {
+        const hit = own.find((e) => re.test(e.entity_id));
+        if (hit) map[`c${i}_${role}`] = hit.entity_id;
+      }
+      const d = reg && hass.devices?.[reg.device_id];
+      cams.push({ i, name: d?.name_by_user || d?.name || hass.states[id]?.attributes.friendly_name || id });
+    });
+    if (!c.cameras) cams.sort((a, b) => a.name.localeCompare(b.name, "de"));
+    const alarm = c.alarm || ents.find((e) => e.entity_id.startsWith("alarm_control_panel."))?.entity_id;
+    if (alarm) map.alarm = alarm;
+    this._cams = cams;
+    this._map = map;
+  }
+
+  _since(t) {
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return "gerade eben";
+    if (s < 3600) return `vor ${Math.round(s / 60)} min`;
+    const d = new Date(t), today = new Date();
+    if (d.toDateString() === today.toDateString()) return `${this._clock(t)} Uhr`;
+    return `${d.toLocaleDateString(this._lang, { weekday: "short" })} ${this._clock(t)}`;
+  }
+
+  // letztes Ereignis einer Kamera: Person vor Bewegung, aktiv vor vergangen
+  _event(i) {
+    const p = this._st(`c${i}_person`), m = this._st(`c${i}_motion`);
+    const ev = [];
+    if (p && !["unavailable", "unknown"].includes(p.state)) ev.push({ kind: "person", on: p.state === "on", t: Date.parse(p.last_changed) });
+    if (m && !["unavailable", "unknown"].includes(m.state)) ev.push({ kind: "motion", on: m.state === "on", t: Date.parse(m.last_changed) });
+    const active = ev.find((e) => e.on && e.kind === "person") || ev.find((e) => e.on);
+    if (active) return active;
+    const img = this._st(`c${i}_image`);
+    const ti = img ? Date.parse(img.state) : NaN;
+    if (Number.isFinite(ti)) return { kind: "image", on: false, t: ti };
+    return null;
+  }
+
+  _render() {
+    const cams = this._cams || [];
+    const alarm = this._st("alarm");
+    const aState = alarm?.state;
+    const triggered = aState === "triggered";
+    const tiles = cams.map((c) => {
+      const i = c.i;
+      const cam = this._st(`c${i}`);
+      const img = this._st(`c${i}_image`);
+      const hasImg = img && Number.isFinite(Date.parse(img.state));
+      const src = hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}` : (cam?.attributes.entity_picture ? `${cam.attributes.entity_picture}&t=${Math.floor(Date.now() / 600000)}` : "");
+      const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
+      const ev = this._event(i);
+      const bat = this._num(`c${i}_battery`);
+      const wifi = this._num(`c${i}_wifi`);
+      const streaming = /stream/i.test(this._st(`c${i}_stream`)?.state || "") && !/idle|not/i.test(this._st(`c${i}_stream`)?.state || "");
+      const who = this._st(`c${i}_who`)?.state;
+      const evTxt = !ev ? "noch kein Ereignis" : ev.kind === "person" ? `${ev.on ? "Person jetzt" : "Person"}${who && !["unknown", "unavailable", "", "Unknown"].includes(who) ? ` (${who})` : ""}${ev.on ? "" : ` · ${this._since(ev.t)}`}`
+        : ev.kind === "motion" ? `${ev.on ? "Bewegung jetzt" : `Bewegung · ${this._since(ev.t)}`}` : `Aufnahme · ${this._since(ev.t)}`;
+      const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${wifi}/4">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
+      return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-more="c${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
+        ${src ? `<img src="${hcEsc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+        <div class="ph">${hcIcon("cctv")}</div>
+        <div class="shade"></div>
+        <div class="ctop">${streaming ? `<span class="live">LIVE</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
+        <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
+          <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
+        <div class="play">${hcIcon("play")}</div>
+      </button>`;
+    }).join("");
+    // jüngstes Ereignis über alle Kameras
+    const last = cams.map((c) => ({ c, ev: this._event(c.i) })).filter((x) => x.ev).sort((a, b) => b.ev.t - a.ev.t)[0];
+    const modes = alarm ? HC_ALARM_MODES.map(([st, label, , ic]) => `<button class="am ${aState === st ? "sel" : ""} ${st}" data-action="alarm:${st}" aria-pressed="${aState === st}">${hcIcon(ic)}<span>${label}</span></button>`).join("") : "";
+    const sub = triggered ? "Alarm ausgelöst!" : last ? `Zuletzt: ${last.c.name} – ${last.ev.kind === "person" ? "Person" : last.ev.kind === "motion" ? "Bewegung" : "Aufnahme"}, ${this._since(last.ev.t)}` : `${cams.length} Kameras`;
+    return `
+      <div class="cw">
+        <div class="ctopbar">
+          <div><div class="ct">${hcEsc(this._config.title || "Kameras")}</div><div class="cs ${triggered ? "bad" : ""}">${hcEsc(sub)}</div></div>
+          ${alarm ? `<div class="amodes ${triggered ? "trig" : ""}">${modes}</div>` : ""}
+        </div>
+        <div class="grid">${tiles}</div>
+        <div class="hint">Tippen öffnet das Livebild. Bei Akkukameras dauert der Start einige Sekunden und kostet Akku.</div>
+      </div>`;
+  }
+
+  _action(a) {
+    if (!a.startsWith("alarm:")) return;
+    const m = HC_ALARM_MODES.find(([st]) => st === a.slice(6));
+    if (!m || !this._map.alarm) return;
+    this._hass.callService("alarm_control_panel", m[2], { entity_id: this._map.alarm }).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+  }
+
+  _styles() {
+    return `
+      ha-card { background: radial-gradient(120% 70% at 10% 0%, #23304f 0%, #121829 60%, #0c111e 100%); color: #e9eefc;
+        --hc-fg: #e9eefc; --hc-fg2: #9aa8c7; }
+      .cw { padding: 16px; }
+      .ctopbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+      .ct { font-size: 24px; font-weight: 800; } .cs { color: var(--hc-fg2); font-size: 14px; margin-top: 2px; } .cs.bad { color: #ff8a84; font-weight: 700; }
+      .amodes { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.07); }
+      .amodes.trig { box-shadow: 0 0 0 2px #ff5f57; animation: hc-blink 1s steps(2) infinite; }
+      @keyframes hc-blink { 50% { box-shadow: 0 0 0 2px transparent; } }
+      .am { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: #c4cee6; }
+      .am .ic { width: 18px; height: 18px; fill: currentColor; }
+      .am:hover { background: rgba(255,255,255,.08); }
+      .am.sel.disarmed { background: #4b5873; color: #fff; } .am.sel.armed_home { background: #2f7fe0; color: #fff; } .am.sel.armed_away { background: #7a5af5; color: #fff; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: #1a2238; text-align: left; isolation: isolate; }
+      .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: transform .4s; }
+      .cam:hover img { transform: scale(1.04); }
+      .cam .ph { position: absolute; inset: 0; display: grid; place-items: center; z-index: 0; }
+      .cam .ph .ic { width: 40px; height: 40px; fill: #3a4767; }
+      .cam .shade { position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0) 55%, rgba(0,0,0,.7) 100%); }
+      .ctop, .cbot { position: absolute; left: 10px; right: 10px; z-index: 3; display: flex; align-items: center; gap: 6px; }
+      .ctop { top: 8px; justify-content: space-between; } .cbot { bottom: 8px; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12.5px; font-weight: 600; color: #dfe6f7; }
+      .evt { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+      .cn { font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+      .cbadges { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+      .bat, .live { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.45); }
+      .bat.low { background: rgba(217,83,79,.85); } .live { background: #d9534f; letter-spacing: .5px; }
+      .wbars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 13px; padding: 2px 4px; border-radius: 6px; background: rgba(0,0,0,.45); }
+      .wbars i { width: 3px; border-radius: 1px; background: rgba(255,255,255,.3); } .wbars i.on { background: #fff; }
+      .cbot .ic { width: 16px; height: 16px; fill: #dfe6f7; }
+      .evt > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pulse { width: 9px; height: 9px; border-radius: 50%; background: #ff5f57; flex: none; box-shadow: 0 0 0 0 rgba(255,95,87,.7); animation: hc-pulse 1.4s infinite; }
+      @keyframes hc-pulse { 70% { box-shadow: 0 0 0 9px rgba(255,95,87,0); } 100% { box-shadow: 0 0 0 0 rgba(255,95,87,0); } }
+      .cam.alert { box-shadow: 0 0 0 2px #f0b429; } .cam.alert.person { box-shadow: 0 0 0 2px #ff5f57; }
+      .cam.off img { filter: grayscale(1) brightness(.5); } .cam.off .cbot { color: #9aa8c7; }
+      .play { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; opacity: 0; transition: opacity .2s; }
+      .play .ic { width: 44px; height: 44px; fill: #fff; padding: 10px; border-radius: 50%; background: rgba(0,0,0,.45); }
+      .cam:hover .play, .cam:focus-visible .play { opacity: 1; }
+      .hint { color: #7d8aa8; font-size: 12px; margin-top: 10px; text-align: center; }
+      @media (max-width: 380px) { .grid { grid-template-columns: 1fr; } }
+      @media (prefers-reduced-motion: reduce) { .pulse, .amodes.trig { animation: none; } }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -2542,6 +2711,7 @@ hcDefine("hc-ventilation-card", HcVentilationCard);
 hcDefine("hc-waste-card", HcWasteCard);
 hcDefine("hc-alarm-card", HcAlarmCard);
 hcDefine("hc-home-card", HcHomeCard);
+hcDefine("hc-camera-card", HcCameraCard);
 hcDefine("hc-home-card-editor", HcHomeEditor);
 hcDefine("hc-alarm-card-editor", HcAlarmEditor);
 hcDefine("hc-ventilation-card-editor", HcVentEditor);
@@ -2555,6 +2725,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-camera-card", name: "Kameras (ha-cards)", description: "Eufy-Kameras im Raster: letzter Schnappschuss, Bewegung/Person, Akku, WLAN, Alarmmodus, Livebild per Tipp." },
   { type: "hc-home-card", name: "Hausstatus (ha-cards)", description: "Alles auf einen Blick: Haus mit beleuchteten Räumen, Personen, Hinweise, PV/Akku/Temperatur/Lüftung, Licht, Geräte, Hausmodi." },
   { type: "hc-alarm-card", name: "Wecker (ha-cards)", description: "Weckzeit in 5-Minuten-Schritten, Ein/Aus, Wochentage, nächster Wecker, Licht im Schlafzimmer." },
   { type: "hc-waste-card", name: "Müllabfuhr (ha-cards)", description: "Nächste Abholung je Tonne, Hinweis zum Rausstellen, Zwei-Wochen-Kalender (Waste Collection Schedule)." },

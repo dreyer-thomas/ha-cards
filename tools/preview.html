@@ -150,6 +150,22 @@ const HOMECFG={title:'Zuhause',persons:['person.anna','person.ben'],temperature:
  doors:[{entity:'binary_sensor.tur_terrasse',name:'Tür Terrasse'}],devices:[{entity:'media_player.tv',name:'TV',icon:'tv'},{entity:'switch.subwoofer',name:'Subwoofer',icon:'speaker'}],
  programs:[{name:'Weihnachtsbeleuchtung',schedule:'schedule.weihnachten',active:'automation.weihnachten_an',icon:'star'}],
  links:{pv:'/energie',battery:'/energie',temperature:'/wetter',ventilation:'/lueftung'}};
+// Kameras (eufy_security) – Testbilder unter tools/mock/ (nicht eingecheckt)
+const K = scen.cams || {};
+add('alarm_control_panel.eufy_base', K.alarm ?? 'armed_home', 'base', {platform:'eufy_security', attr:{friendly_name:'Eufy Base'}});
+devices.base={name:'Eufy Base'};
+[['eingang','Eingang','eingang.jpg',87,4],['terrasse','Terrasse','terrasse.jpg',64,3],['terrasse_nach_vorn','Terrasse nach vorn','vorn.jpg',15,2],['carport','Carport','carport.jpg',92,4]].forEach(([id,n,img,bat,wifi],i)=>{
+  const dv='cam'+i; devices[dv]={name:n};
+  const ev=(K.ev||{})[id]||{};
+  add(`camera.${id}`,'idle',dv,{platform:'eufy_security',attr:{friendly_name:n,entity_picture:`mock/${img}?x=1`}});
+  add(`image.${id}_event_image`, K.noimg ? 'unknown' : new Date(now-(ev.ago??(i+1)*3600e3)).toISOString(), dv,{platform:'eufy_security',attr:{entity_picture:`mock/${img}?token=x`}});
+  add(`binary_sensor.${id}_motion_detected`, ev.motion??'off', dv,{platform:'eufy_security',changed:ev.ago??(i+1)*3600e3});
+  add(`binary_sensor.${id}_person_detected`, ev.person??'off', dv,{platform:'eufy_security',changed:ev.pago??(i+2)*5400e3});
+  add(`sensor.${id}_battery_percentage`, bat, dv,{platform:'eufy_security',attr:{unit_of_measurement:'%'}});
+  add(`sensor.${id}_wifi_signal_level`, wifi, dv,{platform:'eufy_security'});
+  add(`sensor.${id}_stream_status`, ev.live?'streaming':'idle', dv,{platform:'eufy_security'});
+  add(`switch.${id}_camera_enabled`, ev.off?'off':'on', dv,{platform:'eufy_security'});
+});
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -161,7 +177,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
 card.setConfig(q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>

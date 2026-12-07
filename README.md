@@ -142,6 +142,23 @@ stages: [switch.stufe_1, switch.stufe_2, switch.stufe_3, switch.stufe_4]   # opt
 
 Die Zeiten der Pläne kann nur ein Administrator-Konto lesen; sonst zeigt die Karte nur den nächsten Wechsel.
 
+## Kameras
+
+```yaml
+type: custom:hc-camera-card
+```
+
+![](screenshots/kameras.png)
+
+- Alle Kameras im Raster mit dem letzten Ereignisbild (sonst dem letzten Kamerabild)
+- Bewegung und Personenerkennung: Rahmen und pulsierender Punkt, solange erkannt; sonst „Person · 14:32“
+- Akku (rot unter 20 %), WLAN-Balken, „LIVE“ während eines Streams, ausgeschaltete Kameras grau
+- Alarmmodus der Basis umschalten (Aus / Zuhause / Abwesend), Hinweis bei ausgelöstem Alarm
+- Tipp auf eine Kamera öffnet das Livebild
+
+Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN und Stream-Status sind dort
+anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
+
 ## Hausstatus
 
 | Nacht | Tag mit Hinweisen |
@@ -248,7 +265,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm` oder `home`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home` oder `cams`; Testbilder für `cams` unter `tools/mock/`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 
