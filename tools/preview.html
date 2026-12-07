@@ -165,6 +165,7 @@ devices.base={name:'Eufy Base'};
   add(`sensor.${id}_wifi_signal_level`, wifi, dv,{platform:'eufy_security'});
   add(`sensor.${id}_stream_status`, ev.live?'streaming':'idle', dv,{platform:'eufy_security'});
   add(`switch.${id}_camera_enabled`, ev.off?'off':'on', dv,{platform:'eufy_security'});
+  add(`button.${id}_start_p2p_stream`,'unknown',dv,{platform:'eufy_security'}); add(`button.${id}_stop_p2p_stream`,'unknown',dv,{platform:'eufy_security'});
 });
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),

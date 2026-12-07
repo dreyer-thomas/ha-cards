@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.3";
+const HC_VERSION = "0.7.4";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2490,6 +2490,18 @@ class HcCameraCard extends HcBaseCard {
     return null;
   }
 
+  // Kacheln sind <div role="button">, damit die Stopp-Taste darin ein eigenes Ziel ist
+  // (in einem <button> landet der Klick in manchen Browsern immer beim äußeren Button)
+  setConfig(config) {
+    super.setConfig(config);
+    if (!this._keys) {
+      this._keys = true;
+      this.shadowRoot.addEventListener("keydown", (ev) => {
+        if ((ev.key === "Enter" || ev.key === " ") && ev.target?.classList?.contains("cam")) { ev.preventDefault(); ev.target.click(); }
+      });
+    }
+  }
+
   _streaming(i) {
     const st = this._st(`c${i}_stream`)?.state || "";
     const cam = this._st(`c${i}`)?.state;
@@ -2525,9 +2537,15 @@ class HcCameraCard extends HcBaseCard {
     const imgs = this.shadowRoot ? [...this.shadowRoot.querySelectorAll("img[data-live]")] : [];
     if (!imgs.length) { clearInterval(this._tick); this._tick = null; return; }
     for (const el of imgs) {
-      const pre = new Image();
-      pre.onload = () => { el.src = pre.src; el.style.visibility = ""; };
-      pre.src = `${el.dataset.live}&t=${Date.now()}`;
+      const i = Number(el.dataset.i);
+      fetch(`${el.dataset.live}&t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.blob() : null)).then((blob) => {
+        if (!blob || !blob.size) return;
+        const url = URL.createObjectURL(blob);
+        const old = this._frames?.[i]?.url;
+        this._frames = { ...(this._frames || {}), [i]: { url, t: Date.now() } };
+        el.src = url; el.style.visibility = "";
+        if (old) setTimeout(() => URL.revokeObjectURL(old), 5000);
+      }).catch(() => {});
     }
   }
 
@@ -2552,8 +2570,13 @@ class HcCameraCard extends HcBaseCard {
       const hasImg = img && Number.isFinite(Date.parse(img.state));
       const streaming = this._streaming(i);
       // Eufy-Cloud-Vorschaubilder sind verschlüsselt und oft unbrauchbar: Kamerabild nur während eines Streams (dann ein echtes Standbild)
-      const src = hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}`
-        : streaming && cam?.attributes.entity_picture ? cam.attributes.entity_picture : "";
+      // Reihenfolge: laufender Stream > jüngeres von Ereignisbild und zuletzt gemerktem Livebild
+      const frame = this._frames?.[i];
+      const imgT = hasImg ? Date.parse(img.state) : 0;
+      const useFrame = !streaming && frame && frame.t > imgT;
+      const src = streaming && cam?.attributes.entity_picture ? (frame?.url || cam.attributes.entity_picture)
+        : useFrame ? frame.url
+        : hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}` : "";
       const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
       const ev = this._event(i);
       const bat = this._num(`c${i}_battery`);
@@ -2566,15 +2589,15 @@ class HcCameraCard extends HcBaseCard {
         : ev.kind === "motion" ? `${ev.on ? "Bewegung jetzt" : `Bewegung · ${this._since(ev.t)}`}` : `Aufnahme · ${this._since(ev.t)}`;
       const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${hcEsc(wRaw)}">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
       const starting = this._starting?.[i] && Date.now() - this._starting[i] < 20000 && !streaming;
-      return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-action="live:${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
-        ${src ? `<img src="${hcEsc(src)}" alt="" ${streaming && !hasImg ? `data-live="${hcEsc(src)}"` : ""} onerror="this.style.visibility='hidden'">` : ""}
+      return `<div class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-action="live:${i}" role="button" tabindex="0" aria-label="${hcEsc(c.name)}: Livebild öffnen">
+        ${src ? `<img src="${hcEsc(src)}" alt="" ${streaming ? `data-live="${hcEsc(cam.attributes.entity_picture)}" data-i="${i}"` : ""} onerror="this.style.visibility='hidden'">` : ""}
         <div class="ph">${hcIcon("cctv")}</div>
         <div class="shade"></div>
-        <div class="ctop">${streaming ? `<span class="livebox"><span class="live">LIVE</span><span class="stopb" data-action="stop:${i}" role="button" aria-label="Livebild beenden">${hcIcon("stop")}</span></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
+        <div class="ctop">${useFrame ? `<span class="live wait">Bild ${this._clock(frame.t)}</span>` : streaming ? `<span class="livebox"><span class="live">LIVE</span><button class="stopb" data-action="stop:${i}" aria-label="Livebild beenden">${hcIcon("stop")}</button></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
         <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
           <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
         <div class="play">${hcIcon("play")}</div>
-      </button>`;
+      </div>`;
     }).join("");
     // jüngstes Ereignis über alle Kameras
     const last = cams.map((c) => ({ c, ev: this._event(c.i) })).filter((x) => x.ev).sort((a, b) => b.ev.t - a.ev.t)[0];
@@ -2617,21 +2640,21 @@ class HcCameraCard extends HcBaseCard {
       .am:hover { background: rgba(255,255,255,.08); }
       .am.sel.disarmed { background: #4b5873; color: #fff; } .am.sel.armed_home { background: #2f7fe0; color: #fff; } .am.sel.armed_away { background: #7a5af5; color: #fff; }
       .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      .cam { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: #1a2238; text-align: left; isolation: isolate; }
+      .cam { cursor: pointer; display: block; position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: #1a2238; text-align: left; isolation: isolate; }
       .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: transform .4s; }
       .cam:hover img { transform: scale(1.04); }
       .cam .ph { position: absolute; inset: 0; display: grid; place-items: center; z-index: 0; }
       .cam .ph .ic { width: 40px; height: 40px; fill: #3a4767; }
       .cam .shade { position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0) 55%, rgba(0,0,0,.7) 100%); }
       .ctop, .cbot { position: absolute; left: 10px; right: 10px; z-index: 3; display: flex; align-items: center; gap: 6px; }
-      .ctop { top: 8px; justify-content: space-between; } .cbot { bottom: 8px; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12.5px; font-weight: 600; color: #dfe6f7; }
+      .ctop { top: 8px; justify-content: space-between; z-index: 4; } .cbot { bottom: 8px; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 12.5px; font-weight: 600; color: #dfe6f7; }
       .evt { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
       .cn { font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
       .cbadges { display: inline-flex; align-items: center; gap: 6px; flex: none; }
       .bat, .live { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.45); }
       .bat.low { background: rgba(217,83,79,.85); } .live { background: #d9534f; letter-spacing: .5px; } .live.wait { background: rgba(0,0,0,.55); font-weight: 600; letter-spacing: 0; }
       .livebox { display: inline-flex; align-items: center; gap: 4px; }
-      .stopb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(0,0,0,.55); cursor: pointer; }
+      .stopb { display: inline-grid; place-items: center; width: 30px; height: 26px; position: relative; z-index: 5; border-radius: 6px; background: rgba(0,0,0,.55); cursor: pointer; }
       .stopb .ic { width: 14px; height: 14px; fill: #fff; } .stopb:hover { background: #d9534f; }
       .wbars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 13px; padding: 2px 4px; border-radius: 6px; background: rgba(0,0,0,.45); }
       .wbars i { width: 3px; border-radius: 1px; background: rgba(255,255,255,.3); } .wbars i.on { background: #fff; }
@@ -2641,7 +2664,7 @@ class HcCameraCard extends HcBaseCard {
       @keyframes hc-pulse { 70% { box-shadow: 0 0 0 9px rgba(255,95,87,0); } 100% { box-shadow: 0 0 0 0 rgba(255,95,87,0); } }
       .cam.alert { box-shadow: 0 0 0 2px #f0b429; } .cam.alert.person { box-shadow: 0 0 0 2px #ff5f57; }
       .cam.off img { filter: grayscale(1) brightness(.5); } .cam.off .cbot { color: #9aa8c7; }
-      .play { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; opacity: 0; transition: opacity .2s; }
+      .play { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; opacity: 0; transition: opacity .2s; pointer-events: none; }
       .play .ic { width: 44px; height: 44px; fill: #fff; padding: 10px; border-radius: 50%; background: rgba(0,0,0,.45); }
       .cam:hover .play, .cam:focus-visible .play { opacity: 1; }
       .hint { color: #7d8aa8; font-size: 12px; margin-top: 10px; text-align: center; }
