@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.0";
+const HC_VERSION = "0.7.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2503,12 +2503,15 @@ class HcCameraCard extends HcBaseCard {
       const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
       const ev = this._event(i);
       const bat = this._num(`c${i}_battery`);
-      const wifi = this._num(`c${i}_wifi`);
+      // WLAN: Zahl 0–4 oder Text (Eufy: Strong / Normal / Weak …)
+      const wRaw = this._st(`c${i}_wifi`)?.state;
+      const wTxt = { "very strong": 4, strong: 4, excellent: 4, good: 3, normal: 3, medium: 2, fair: 2, weak: 1, "very weak": 1, poor: 1 }[String(wRaw || "").toLowerCase()];
+      const wifi = this._num(`c${i}_wifi`) ?? (wTxt ?? null);
       const streaming = /stream/i.test(this._st(`c${i}_stream`)?.state || "") && !/idle|not/i.test(this._st(`c${i}_stream`)?.state || "");
       const who = this._st(`c${i}_who`)?.state;
       const evTxt = !ev ? "noch kein Ereignis" : ev.kind === "person" ? `${ev.on ? "Person jetzt" : "Person"}${who && !["unknown", "unavailable", "", "Unknown"].includes(who) ? ` (${who})` : ""}${ev.on ? "" : ` · ${this._since(ev.t)}`}`
         : ev.kind === "motion" ? `${ev.on ? "Bewegung jetzt" : `Bewegung · ${this._since(ev.t)}`}` : `Aufnahme · ${this._since(ev.t)}`;
-      const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${wifi}/4">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
+      const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${hcEsc(wRaw)}">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
       return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-more="c${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
         ${src ? `<img src="${hcEsc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
         <div class="ph">${hcIcon("cctv")}</div>
