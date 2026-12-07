@@ -150,13 +150,14 @@ type: custom:hc-camera-card
 
 ![](screenshots/kameras.png)
 
-- Alle Kameras im Raster mit dem letzten Ereignisbild (sonst dem letzten Kamerabild)
+- Alle Kameras im Raster mit dem letzten Ereignisbild; die verschlüsselten Eufy-Cloud-Vorschaubilder werden nicht verwendet
 - Bewegung und Personenerkennung: Rahmen und pulsierender Punkt, solange erkannt; sonst „Person · 14:32“
 - Akku (rot unter 20 %), WLAN-Balken, „LIVE“ während eines Streams, ausgeschaltete Kameras grau
 - Alarmmodus der Basis umschalten (Aus / Zuhause / Abwesend), Hinweis bei ausgelöstem Alarm
-- Tipp auf eine Kamera öffnet das Livebild
+- Tipp auf eine Kamera startet das Livebild (P2P) und öffnet es, sobald es läuft; „LIVE“ mit ■ zum Beenden,
+  automatisches Ende nach `live_minutes` (Standard 3, 0 = nie). Benötigt die App **go2rtc** (AlexxIT)
 
-Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN und Stream-Status sind dort
+Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
 
 ## Hausstatus

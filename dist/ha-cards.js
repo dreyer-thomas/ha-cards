@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.1";
+const HC_VERSION = "0.7.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2431,6 +2431,7 @@ const HC_CAM_ROLES = {
   image: /^image\..*_event_image$/, motion: /^binary_sensor\..*_motion_detected$/, person: /^binary_sensor\..*_person_detected$/,
   battery: /^sensor\..*_battery_percentage$/, wifi: /^sensor\..*_wifi_signal_level$/, stream: /^sensor\..*_stream_status$/,
   enabled: /^switch\..*_camera_enabled$/, who: /^sensor\..*_person_name$/,
+  start: /^button\..*_start_p2p_stream$/, stop: /^button\..*_stop_p2p_stream$/,
 };
 const HC_ALARM_MODES = [["disarmed", "Aus", "alarm_disarm", "shieldoff"], ["armed_home", "Zuhause", "alarm_arm_home", "home"], ["armed_away", "Abwesend", "alarm_arm_away", "shield"]];
 
@@ -2489,6 +2490,41 @@ class HcCameraCard extends HcBaseCard {
     return null;
   }
 
+  _streaming(i) {
+    const st = this._st(`c${i}_stream`)?.state || "";
+    const cam = this._st(`c${i}`)?.state;
+    return cam === "streaming" || (/stream/i.test(st) && !/idle|not|stop/i.test(st));
+  }
+
+  // Livebild: starten (P2P), große Ansicht öffnen, sobald es läuft; nach live_minutes (Standard 3) automatisch stoppen
+  _live(i) {
+    const camId = this._map[`c${i}`];
+    const open = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camId }, bubbles: true, composed: true }));
+    const start = this._map[`c${i}_start`];
+    if (!start || this._streaming(i)) { open(); return; }
+    this._starting = { ...(this._starting || {}), [i]: Date.now() };
+    this._last = ""; this._paint();
+    this._hass.callService("button", "press", { entity_id: start }).then(() => {
+      const t0 = Date.now();
+      const wait = () => {
+        if (this._streaming(i) || Date.now() - t0 > 15000) { setTimeout(open, 1500); return; }
+        setTimeout(wait, 500);
+      };
+      wait();
+    }).catch((err) => this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true })));
+    const mins = Number(this._config.live_minutes ?? 3);
+    if (mins > 0) {
+      clearTimeout(this._stopTimers?.[i]);
+      this._stopTimers = { ...(this._stopTimers || {}), [i]: setTimeout(() => { if (this._streaming(i)) this._stop(i); }, mins * 60000) };
+    }
+  }
+
+  _stop(i) {
+    const stop = this._map[`c${i}_stop`];
+    if (stop) this._hass.callService("button", "press", { entity_id: stop });
+    clearTimeout(this._stopTimers?.[i]);
+  }
+
   _render() {
     const cams = this._cams || [];
     const alarm = this._st("alarm");
@@ -2499,7 +2535,10 @@ class HcCameraCard extends HcBaseCard {
       const cam = this._st(`c${i}`);
       const img = this._st(`c${i}_image`);
       const hasImg = img && Number.isFinite(Date.parse(img.state));
-      const src = hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}` : (cam?.attributes.entity_picture ? `${cam.attributes.entity_picture}&t=${Math.floor(Date.now() / 600000)}` : "");
+      const streaming = this._streaming(i);
+      // Eufy-Cloud-Vorschaubilder sind verschlüsselt und oft unbrauchbar: Kamerabild nur während eines Streams (dann ein echtes Standbild)
+      const src = hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}`
+        : streaming && cam?.attributes.entity_picture ? `${cam.attributes.entity_picture}&t=${Math.floor(Date.now() / 20000)}` : "";
       const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
       const ev = this._event(i);
       const bat = this._num(`c${i}_battery`);
@@ -2507,16 +2546,16 @@ class HcCameraCard extends HcBaseCard {
       const wRaw = this._st(`c${i}_wifi`)?.state;
       const wTxt = { "very strong": 4, strong: 4, excellent: 4, good: 3, normal: 3, medium: 2, fair: 2, weak: 1, "very weak": 1, poor: 1 }[String(wRaw || "").toLowerCase()];
       const wifi = this._num(`c${i}_wifi`) ?? (wTxt ?? null);
-      const streaming = /stream/i.test(this._st(`c${i}_stream`)?.state || "") && !/idle|not/i.test(this._st(`c${i}_stream`)?.state || "");
       const who = this._st(`c${i}_who`)?.state;
       const evTxt = !ev ? "noch kein Ereignis" : ev.kind === "person" ? `${ev.on ? "Person jetzt" : "Person"}${who && !["unknown", "unavailable", "", "Unknown"].includes(who) ? ` (${who})` : ""}${ev.on ? "" : ` · ${this._since(ev.t)}`}`
         : ev.kind === "motion" ? `${ev.on ? "Bewegung jetzt" : `Bewegung · ${this._since(ev.t)}`}` : `Aufnahme · ${this._since(ev.t)}`;
       const bars = wifi === null ? "" : `<span class="wbars" title="WLAN ${hcEsc(wRaw)}">${[1, 2, 3, 4].map((n) => `<i class="${n <= wifi ? "on" : ""}" style="height:${3 + n * 2.5}px"></i>`).join("")}</span>`;
-      return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-more="c${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
+      const starting = this._starting?.[i] && Date.now() - this._starting[i] < 20000 && !streaming;
+      return `<button class="cam ${ev?.on ? (ev.kind === "person" ? "alert person" : "alert") : ""} ${off ? "off" : ""}" data-action="live:${i}" aria-label="${hcEsc(c.name)}: Livebild öffnen">
         ${src ? `<img src="${hcEsc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
         <div class="ph">${hcIcon("cctv")}</div>
         <div class="shade"></div>
-        <div class="ctop">${streaming ? `<span class="live">LIVE</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
+        <div class="ctop">${streaming ? `<span class="livebox"><span class="live">LIVE</span><span class="stopb" data-action="stop:${i}" role="button" aria-label="Livebild beenden">${hcIcon("stop")}</span></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
         <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
           <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
         <div class="play">${hcIcon("play")}</div>
@@ -2533,11 +2572,13 @@ class HcCameraCard extends HcBaseCard {
           ${alarm ? `<div class="amodes ${triggered ? "trig" : ""}">${modes}</div>` : ""}
         </div>
         <div class="grid">${tiles}</div>
-        <div class="hint">Tippen öffnet das Livebild. Bei Akkukameras dauert der Start einige Sekunden und kostet Akku.</div>
+        <div class="hint">Tippen startet das Livebild (dauert einige Sekunden). Es endet nach ${hcEsc(String(this._config.live_minutes ?? 3))} min von selbst oder mit ■ – spart Akku.</div>
       </div>`;
   }
 
   _action(a) {
+    if (a.startsWith("live:")) { this._live(Number(a.slice(5))); return; }
+    if (a.startsWith("stop:")) { this._stop(Number(a.slice(5))); return; }
     if (!a.startsWith("alarm:")) return;
     const m = HC_ALARM_MODES.find(([st]) => st === a.slice(6));
     if (!m || !this._map.alarm) return;
@@ -2573,7 +2614,10 @@ class HcCameraCard extends HcBaseCard {
       .cn { font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
       .cbadges { display: inline-flex; align-items: center; gap: 6px; flex: none; }
       .bat, .live { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.45); }
-      .bat.low { background: rgba(217,83,79,.85); } .live { background: #d9534f; letter-spacing: .5px; }
+      .bat.low { background: rgba(217,83,79,.85); } .live { background: #d9534f; letter-spacing: .5px; } .live.wait { background: rgba(0,0,0,.55); font-weight: 600; letter-spacing: 0; }
+      .livebox { display: inline-flex; align-items: center; gap: 4px; }
+      .stopb { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: rgba(0,0,0,.55); cursor: pointer; }
+      .stopb .ic { width: 14px; height: 14px; fill: #fff; } .stopb:hover { background: #d9534f; }
       .wbars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 13px; padding: 2px 4px; border-radius: 6px; background: rgba(0,0,0,.45); }
       .wbars i { width: 3px; border-radius: 1px; background: rgba(255,255,255,.3); } .wbars i.on { background: #fff; }
       .cbot .ic { width: 16px; height: 16px; fill: #dfe6f7; }
