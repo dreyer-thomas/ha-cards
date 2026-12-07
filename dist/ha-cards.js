@@ -13,7 +13,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.4";
+const HC_VERSION = "0.7.5";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2505,6 +2505,8 @@ class HcCameraCard extends HcBaseCard {
   _streaming(i) {
     const st = this._st(`c${i}_stream`)?.state || "";
     const cam = this._st(`c${i}`)?.state;
+    // kurz nach einem Stopp nicht mehr als live zeigen, auch wenn der Status noch nachhängt
+    if (this._stopped?.[i] && Date.now() - this._stopped[i] < 20000) return false;
     return cam === "streaming" || (/stream/i.test(st) && !/idle|not|stop/i.test(st));
   }
 
@@ -2515,6 +2517,7 @@ class HcCameraCard extends HcBaseCard {
     const start = this._map[`c${i}_start`];
     if (!start || this._streaming(i)) { open(); return; }
     this._starting = { ...(this._starting || {}), [i]: Date.now() };
+    if (this._stopped) delete this._stopped[i];
     this._last = ""; this._paint();
     this._hass.callService("button", "press", { entity_id: start }).then(() => {
       const t0 = Date.now();
@@ -2553,8 +2556,16 @@ class HcCameraCard extends HcBaseCard {
 
   _stop(i) {
     const stop = this._map[`c${i}_stop`];
-    if (stop) this._hass.callService("button", "press", { entity_id: stop });
     clearTimeout(this._stopTimers?.[i]);
+    this._stopped = { ...(this._stopped || {}), [i]: Date.now() };
+    this._last = ""; this._paint();
+    if (!stop) return;
+    this._hass.callService("button", "press", { entity_id: stop }).catch((err) => {
+      // Eufy beendet Streams auch selbst; dann meldet der Stopp „not running“ – kein Fehler für uns
+      const msg = err?.message || String(err);
+      if (/not_running|not running/i.test(msg)) return;
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: msg }, bubbles: true, composed: true }));
+    });
   }
 
   _render() {
