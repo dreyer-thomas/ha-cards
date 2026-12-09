@@ -160,6 +160,25 @@ type: custom:hc-camera-card
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
 
+## Licht (Hue-Raum)
+
+```yaml
+type: custom:hc-light-card
+entity: light.fernseher
+```
+
+| An mit Szene | Küche mit ausgefallenen Lampen |
+|---|---|
+| ![](screenshots/licht.png) | ![](screenshots/licht-kueche.png) |
+
+- Kompakt: Lampe leuchtet in der aktuellen Farbe, Ein/Aus-Schalter, Helligkeit zum Ziehen oder Tippen
+- Weißtöne (Kerze, Warm, Neutral, Kalt) und Farbwahl
+- Hue-Szenen des Raums, zuletzt genutzte zuerst; die aktive Szene ist hervorgehoben, ★ = dynamische Szene
+- Einzelne Lampen der Gruppe zum Schalten; nicht erreichbare Lampen werden markiert
+
+Findet die Szenen der **Philips Hue**-Integration über den Raumnamen. Andere Lichter funktionieren auch (ohne Szenen).
+Optionen: `name`, `scenes: [scene.…]` (eigene Auswahl und Reihenfolge), `max_scenes` (Standard 6), `show_lights: false`.
+
 ## Saugroboter
 
 ```yaml
@@ -289,7 +308,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams` oder `vac`; Testbilder für `cams` und `vac` unter `tools/mock/`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams`, `vac` oder `light`; Testbilder für `cams` und `vac` unter `tools/mock/`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 

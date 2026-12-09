@@ -7,6 +7,7 @@
  *   custom:hc-wallbox-card           Tesla Wall Connector (Integration tesla_wall_connector)
  *   custom:hc-printer-card           Drucker (Integration ipp)
  *   custom:hc-vacuum-card            Saugroboter (eufy_clean_local, robovac_mqtt u. a.)
+ *   custom:hc-light-card             Licht / Hue-Raum, kompakt
  *
  * Beide Karten finden ihre Entitäten selbst; die minimale Konfiguration ist nur der Typ.
  * Gestaltung angelehnt an die Karten von BavarianData (Chris Krammer, MIT),
@@ -14,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.8.5";
+const HC_VERSION = "0.9.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -3132,6 +3133,209 @@ class HcVacuumCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Licht / Hue-Raum (kompakt): Helligkeit, Weißtöne, Farbe, Hue-Szenen, einzelne Lampen
+// ---------------------------------------------------------------------------
+const HC_WHITES = [[2200, "Kerze", "#ffb35c"], [2700, "Warm", "#ffc985"], [4000, "Neutral", "#fff1dc"], [6000, "Kalt", "#dfeaff"]];
+
+class HcLightCard extends HcBaseCard {
+  static getStubConfig(hass) {
+    const id = hass && (Object.keys(hass.states).find((e) => e.startsWith("light.") && hass.states[e].attributes.is_hue_group)
+      || Object.keys(hass.states).find((e) => e.startsWith("light.")));
+    return id ? { entity: id } : {};
+  }
+  static getConfigElement() { return document.createElement("hc-light-card-editor"); }
+  _emptyText() { return "Kein Licht gefunden. Im YAML-Editor entity: light.… angeben."; }
+  getCardSize() { return 4; }
+  getGridOptions() { return { columns: 6, min_columns: 4 }; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const id = c.entity || Object.keys(hass.states).find((e) => e.startsWith("light.") && hass.states[e].attributes.is_hue_group);
+    if (!id || !hass.states[id]) return;
+    this._map = { light: id };
+  }
+
+  // Hue-Szenen des Raums: Szenen mit group_name = Name der Gruppe (Hue-Integration), sonst Liste aus der Konfiguration
+  _scenes() {
+    const hass = this._hass, st = this._st("light");
+    if (Array.isArray(this._config.scenes)) {
+      return this._config.scenes.map((s) => (typeof s === "string" ? { id: s } : { id: s.entity, name: s.name }))
+        .filter((s) => hass.states[s.id]).map((s) => ({ ...s, st: hass.states[s.id], name: s.name || hass.states[s.id].attributes.name || hass.states[s.id].attributes.friendly_name }));
+    }
+    const group = st?.attributes.friendly_name;
+    const seen = new Set();
+    return Object.values(hass.states).filter((s) => s.entity_id.startsWith("scene.") && s.attributes.group_name && s.attributes.group_name === group)
+      .map((s) => ({ id: s.entity_id, st: s, name: s.attributes.name || s.attributes.friendly_name }))
+      .filter((s) => (seen.has(s.name) ? false : seen.add(s.name)))
+      .sort((a, b) => (Date.parse(b.st.state) || 0) - (Date.parse(a.st.state) || 0) || a.name.localeCompare(b.name, "de"));
+  }
+
+  _rgb(st) {
+    const a = st?.attributes || {};
+    if (st?.state !== "on") return null;
+    if (Array.isArray(a.rgb_color)) return a.rgb_color;
+    if (a.color_temp_kelvin) { const w = HC_WHITES.reduce((p, x) => (Math.abs(x[0] - a.color_temp_kelvin) < Math.abs(p[0] - a.color_temp_kelvin) ? x : p)); return w[2].match(/\w\w/g).map((h) => parseInt(h, 16)); }
+    return [255, 201, 133];
+  }
+
+  _render() {
+    const st = this._st("light");
+    const a = st.attributes;
+    const on = st.state === "on", unav = st.state === "unavailable";
+    const modes = a.supported_color_modes || [];
+    const dimmable = modes.some((m) => m !== "onoff");
+    const hasCt = modes.includes("color_temp");
+    const hasColor = modes.some((m) => ["xy", "hs", "rgb", "rgbw", "rgbww"].includes(m));
+    let pct = on && a.brightness ? Math.max(1, Math.round((a.brightness / 255) * 100)) : 0;
+    if (this._optim && Date.now() - this._optim.t < 4000) pct = this._optim.pct;
+    const rgb = this._rgb(st) || [150, 160, 175];
+    const col = `rgb(${rgb.join(",")})`;
+    const name = this._config.name || a.friendly_name || this._map.light;
+    // aktive Szene: zuletzt über HA aufgerufen, nachdem das Licht eingeschaltet wurde
+    const scenes = this._scenes();
+    const lastOn = Date.parse(st.last_changed);
+    const act = on ? scenes.filter((s) => Date.parse(s.st.state) >= lastOn - 3000).sort((x, y) => Date.parse(y.st.state) - Date.parse(x.st.state))[0] : null;
+    const max = this._config.max_scenes ?? 6;
+    const shown = this._allScenes ? scenes : scenes.slice(0, max);
+    // einzelne Lampen der Gruppe
+    const members = (Array.isArray(a.entity_id) ? a.entity_id : []).map((id) => this._hass.states[id]).filter(Boolean);
+    const down = members.filter((m) => m.state === "unavailable");
+    const prefix = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i");
+    let sub = unav ? "nicht erreichbar" : on ? `${dimmable ? `${pct} %` : "an"}${act ? ` · ${act.name}` : ""}` : "aus";
+    const ctK = a.color_temp_kelvin;
+    const whites = hasCt ? HC_WHITES.filter(([k]) => k >= (a.min_color_temp_kelvin || 2000) - 50 && k <= (a.max_color_temp_kelvin || 6500) + 50)
+      .map(([k, label, c]) => `<button class="sw ${on && a.color_mode === "color_temp" && Math.abs((ctK || 0) - k) < 250 ? "sel" : ""}" data-action="ct:${k}" style="--sw:${c}" title="${label}" aria-label="${label}"></button>`).join("") : "";
+    const colorBtn = hasColor ? `<button class="sw rainbow ${on && a.color_mode !== "color_temp" && !act ? "sel" : ""}" data-action="color" title="Farbe wählen" aria-label="Farbe wählen"></button>` : "";
+    return `
+      <div class="lw ${on ? "on" : ""} ${unav ? "unav" : ""}" style="--lc:${col}">
+        <div class="lhead">
+          <button class="orb" data-action="more" aria-label="${hcEsc(name)}: Details">${hcIcon("bulb")}</button>
+          <div class="lname"><div class="ln">${hcEsc(name)}</div><div class="ls">${hcEsc(sub)}</div></div>
+          <button class="tgl ${on ? "on" : ""}" data-action="toggle" role="switch" aria-checked="${on}" aria-label="${hcEsc(name)} ${on ? "ausschalten" : "einschalten"}" ${unav ? "disabled" : ""}><i></i></button>
+        </div>
+        ${dimmable && !unav ? `<div class="sl" data-slider="1" role="slider" tabindex="0" aria-label="Helligkeit" aria-valuemin="1" aria-valuemax="100" aria-valuenow="${pct}" style="--p:${pct}%">
+          <div class="slf"></div><span class="slt">${hcIcon("sun")}${on ? `${pct} %` : "aus"}</span></div>` : ""}
+        ${(whites || colorBtn) && !unav ? `<div class="sws">${whites}${colorBtn}</div>` : ""}
+        ${shown.length ? `<div class="scs">${shown.map((s) => `<button class="sc ${act && act.id === s.id ? "sel" : ""}" data-action="scene:${hcEsc(s.id)}">${s.st.attributes.is_dynamic ? hcIcon("star") : ""}${hcEsc(s.name)}</button>`).join("")}
+          ${scenes.length > max ? `<button class="sc more" data-action="allscenes">${this._allScenes ? "weniger" : `+${scenes.length - max}`}</button>` : ""}</div>` : ""}
+        ${members.length > 1 && this._config.show_lights !== false ? `<div class="mbs">${members.map((m) => {
+          const mo = m.state === "on", mu = m.state === "unavailable";
+          const mc = this._rgb(m);
+          return `<button class="mb ${mo ? "on" : ""} ${mu ? "unav" : ""}" data-action="member:${hcEsc(m.entity_id)}" ${mu ? "disabled" : ""} title="${hcEsc(m.attributes.friendly_name)}${mu ? " – nicht erreichbar" : ""}"><i style="${mc ? `background:rgb(${mc.join(",")})` : ""}"></i>${hcEsc((m.attributes.friendly_name || m.entity_id).replace(prefix, ""))}</button>`;
+        }).join("")}</div>` : ""}
+        ${down.length ? `<div class="lwarn">${hcIcon("alert")}${down.length === members.length ? "Lampen" : `${down.length} von ${members.length} Lampen`} nicht erreichbar</div>` : ""}
+      </div>`;
+  }
+
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+  }
+
+  _action(a) {
+    const id = this._map.light;
+    if (a === "toggle") this._call("light", "toggle", { entity_id: id });
+    else if (a === "more" || a === "color") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+    else if (a.startsWith("ct:")) this._call("light", "turn_on", { entity_id: id, color_temp_kelvin: Number(a.slice(3)) });
+    else if (a.startsWith("scene:")) this._call("scene", "turn_on", { entity_id: a.slice(6) });
+    else if (a.startsWith("member:")) this._call("light", "toggle", { entity_id: a.slice(7) });
+    else if (a === "allscenes") { this._allScenes = !this._allScenes; this._last = ""; this._paint(); }
+  }
+
+  // Helligkeit: ziehen oder tippen; Wert erst beim Loslassen senden, bis dahin keine Neuzeichnung
+  setConfig(config) {
+    super.setConfig(config);
+    if (this._sliderInit) return;
+    this._sliderInit = true;
+    const sr = this.shadowRoot;
+    const pctAt = (el, x) => { const r = el.getBoundingClientRect(); return Math.min(100, Math.max(1, Math.round(((x - r.left) / r.width) * 100))); };
+    const show = (el, p) => { el.style.setProperty("--p", `${p}%`); const t = el.querySelector(".slt"); if (t) t.lastChild.textContent = `${p} %`; };
+    sr.addEventListener("pointerdown", (ev) => {
+      const el = ev.composedPath().find((n) => n.dataset?.slider);
+      if (!el) return;
+      ev.preventDefault();
+      el.setPointerCapture?.(ev.pointerId);
+      this._drag = { el, p: pctAt(el, ev.clientX) };
+      el.classList.add("drag");
+      show(el, this._drag.p);
+    });
+    sr.addEventListener("pointermove", (ev) => {
+      if (!this._drag) return;
+      this._drag.p = pctAt(this._drag.el, ev.clientX);
+      show(this._drag.el, this._drag.p);
+    });
+    const end = () => {
+      if (!this._drag) return;
+      const p = this._drag.p;
+      this._drag = null;
+      this._optim = { pct: p, t: Date.now() };
+      this._call("light", "turn_on", { entity_id: this._map.light, brightness_pct: p });
+      this._last = ""; this._paint();
+    };
+    sr.addEventListener("pointerup", end);
+    sr.addEventListener("pointercancel", end);
+    sr.addEventListener("keydown", (ev) => {
+      const el = ev.composedPath().find((n) => n.dataset?.slider);
+      if (!el || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(ev.key)) return;
+      ev.preventDefault();
+      const cur = Number(el.getAttribute("aria-valuenow")) || 0;
+      const p = Math.min(100, Math.max(1, cur + (["ArrowRight", "ArrowUp"].includes(ev.key) ? 10 : -10)));
+      this._optim = { pct: p, t: Date.now() };
+      this._call("light", "turn_on", { entity_id: this._map.light, brightness_pct: p });
+      this._last = ""; this._paint();
+    });
+  }
+
+  _paint() { if (!this._drag) super._paint(); }
+
+  _styles() {
+    return `
+      .lw { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 12px; transition: background .4s;
+        background: radial-gradient(130% 90% at 0% 0%, color-mix(in srgb, var(--lc) 0%, transparent), transparent); }
+      .lw.on { background: radial-gradient(140% 110% at 0% 0%, color-mix(in srgb, var(--lc) 24%, transparent) 0%, transparent 70%); }
+      .lhead { display: flex; align-items: center; gap: 12px; }
+      .orb { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--hc-tile); transition: background .3s, box-shadow .3s; }
+      .orb .ic { width: 24px; height: 24px; fill: var(--hc-fg2); }
+      .lw.on .orb { background: var(--lc); box-shadow: 0 0 18px 2px color-mix(in srgb, var(--lc) 65%, transparent); }
+      .lw.on .orb .ic { fill: rgba(0,0,0,.55); }
+      .lname { flex: 1; min-width: 0; } .ln { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ls { color: var(--hc-fg2); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .lw.unav .ls { color: var(--hc-red); }
+      .tgl { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: var(--hc-track); transition: background .2s; }
+      .tgl i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+      .tgl.on { background: color-mix(in srgb, var(--lc) 85%, #000 0%); } .tgl.on i { transform: translateX(20px); }
+      .tgl:disabled { opacity: .4; cursor: default; }
+      .sl { position: relative; height: 40px; border-radius: 12px; background: var(--hc-tile); overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
+      .sl:focus-visible { outline: 2px solid var(--hc-blue); outline-offset: 2px; }
+      .slf { position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--lc) 55%, transparent), var(--lc)); transition: width .25s; }
+      .sl.drag .slf { transition: none; }
+      .lw:not(.on) .slf { width: 0; }
+      .slt { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; pointer-events: none; }
+      .slt .ic { width: 18px; height: 18px; }
+      .lw.on .slt { color: #1d2430; } .lw.on .slt .ic { fill: #1d2430; }
+      .sws { display: flex; gap: 8px; }
+      .sw { width: 30px; height: 30px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); transition: transform .12s; }
+      .sw:hover { transform: scale(1.1); }
+      .sw.sel { box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), 0 0 0 2px var(--ha-card-background, var(--card-background-color, #fff)), 0 0 0 4px var(--hc-fg); }
+      .sw.rainbow { background: conic-gradient(#ff5f57, #ffbd2e, #f5e663, #3ddc84, #2fb3c6, #4f8ef7, #b46ee0, #ff5f57); margin-left: auto; }
+      .scs, .mbs { display: flex; flex-wrap: wrap; gap: 6px; }
+      .sc { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; background: var(--hc-tile); font-size: 13px; font-weight: 600; }
+      .sc .ic { width: 14px; height: 14px; fill: var(--hc-amber); }
+      .sc:hover { background: color-mix(in srgb, var(--lc) 22%, transparent); }
+      .sc.sel { background: var(--lc); color: #1d2430; } .sc.sel .ic { fill: #1d2430; }
+      .sc.more { color: var(--hc-fg2); }
+      .mbs { border-top: 1px solid var(--divider-color, #e1e6ee); padding-top: 10px; }
+      .mb { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 6px; border-radius: 999px; font-size: 12.5px; color: var(--hc-fg2); }
+      .mb i { width: 12px; height: 12px; border-radius: 50%; background: var(--hc-track); }
+      .mb.on { color: var(--hc-fg); } .mb:hover { background: var(--hc-tile); }
+      .mb.unav { opacity: .5; text-decoration: line-through; cursor: default; }
+      .lwarn { display: flex; align-items: center; gap: 6px; color: var(--hc-red); font-size: 12.5px; }
+      .lwarn .ic { width: 16px; height: 16px; fill: var(--hc-red); }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -3257,6 +3461,22 @@ class HcVacEditor extends HcSimpleEditor {
     });
   }
 }
+class HcLightEditor extends HcSimpleEditor {
+  static hint = "Ein Licht bzw. eine Hue-Raumgruppe. Hue-Szenen des Raums und die einzelnen Lampen werden selbst gefunden. Im YAML-Editor: name, scenes: [scene.…] (eigene Auswahl/Reihenfolge), max_scenes (Standard 6), show_lights: false.";
+  setConfig(config) {
+    super.setConfig(config);
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<label for="en">Licht</label><input id="en" value="${hcEsc(this._config.entity || "")}" placeholder="light.…">`;
+    this.shadowRoot.insertBefore(wrap, this.shadowRoot.querySelector(".hint"));
+    wrap.querySelector("#en").addEventListener("change", (ev) => {
+      const cfg = { ...this._config };
+      const v = ev.target.value.trim();
+      if (v) cfg.entity = v; else delete cfg.entity;
+      this._config = cfg;
+      this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+    });
+  }
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -3272,6 +3492,8 @@ hcDefine("hc-alarm-card", HcAlarmCard);
 hcDefine("hc-home-card", HcHomeCard);
 hcDefine("hc-camera-card", HcCameraCard);
 hcDefine("hc-vacuum-card", HcVacuumCard);
+hcDefine("hc-light-card", HcLightCard);
+hcDefine("hc-light-card-editor", HcLightEditor);
 hcDefine("hc-vacuum-card-editor", HcVacEditor);
 hcDefine("hc-home-card-editor", HcHomeEditor);
 hcDefine("hc-alarm-card-editor", HcAlarmEditor);
@@ -3286,6 +3508,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-light-card", name: "Licht (ha-cards)", description: "Kompakte Lichtkarte für Hue-Räume: Ein/Aus, Helligkeit zum Ziehen, Weißtöne, Farbe, Hue-Szenen und einzelne Lampen." },
   { type: "hc-vacuum-card", name: "Saugroboter (ha-cards)", description: "Saugroboter mit Animation, Akku, Start/Pause/Station, Saugkraft, Reinigungsart, Grundriss mit Räumen zum Antippen und Verschleißteilen." },
   { type: "hc-camera-card", name: "Kameras (ha-cards)", description: "Eufy-Kameras im Raster: letzter Schnappschuss, Bewegung/Person, Akku, WLAN, Alarmmodus, Livebild per Tipp." },
   { type: "hc-home-card", name: "Hausstatus (ha-cards)", description: "Alles auf einen Blick: Haus mit beleuchteten Räumen, Personen, Hinweise, PV/Akku/Temperatur/Lüftung, Licht, Geräte, Hausmodi." },

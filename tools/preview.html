@@ -191,6 +191,19 @@ add('sensor.flur_robovac_oben_battery',VC.obat??92,'vo',{platform:'robovac_mqtt'
 add('sensor.flur_robovac_oben_error_message','NONE','vo',{platform:'robovac_mqtt'}); add('sensor.flur_robovac_oben_task_status','Running','vo',{platform:'robovac_mqtt'});
 add('binary_sensor.flur_robovac_oben_charging','off','vo',{platform:'robovac_mqtt'}); add('switch.flur_robovac_oben_find_robot','off','vo',{platform:'robovac_mqtt'});
 add('camera.flur_robovac_oben_map','idle','vo',{platform:'robovac_mqtt',attr:{entity_picture:'mock/none.png?token=z'}});
+// Licht (Hue-Raum)
+const LI = scen.light || {};
+const hueRoom=(id,name,on,members,scenes,o={})=>{
+  add(id,on?'on':'off','hue_'+id,{platform:'hue',changed:o.changed??3600e3,attr:{friendly_name:name,is_hue_group:true,supported_color_modes:['color_temp','xy'],color_mode:on?(o.mode||'xy'):null,brightness:on?(o.bri??158):null,rgb_color:on?(o.rgb||[255,140,60]):null,color_temp_kelvin:o.ct??null,min_color_temp_kelvin:2000,max_color_temp_kelvin:6535,entity_id:members.map(m=>m[0])}});
+  members.forEach(([mid,mn,ms,mrgb])=>add(mid,ms,'hue_'+mid,{platform:'hue',attr:{friendly_name:mn,supported_color_modes:['color_temp','xy'],rgb_color:ms==='on'?mrgb:null,brightness:ms==='on'?150:null}}));
+  scenes.forEach(([sid,sn,ago,dyn])=>add(sid,ago==null?'unknown':new Date(now-ago).toISOString(),'hue_scenes',{platform:'hue',attr:{group_name:name,name:sn,is_dynamic:!!dyn,friendly_name:`${name} ${sn}`}}));
+};
+hueRoom('light.fernseher','TV-Licht',LI.tvOff?false:true,[['light.hue_play_links','Hue Play Links','on',[120,90,255]],['light.hue_play_rechts','Hue Play Rechts','on',[40,200,180]]],
+ [['scene.fernseher_nordlichter','Nordlichter',1800e3,1],['scene.fernseher_hal','Hal',86400e3*3],['scene.fernseher_mein_tag','Mein Tag',86400e3*4],['scene.fernseher_sanfte_hugel','Sanftes Licht',86400e3*20],['scene.fernseher_honolulu','Honolulu',null,1],['scene.fernseher_nachts','Nachts',null],['scene.fernseher_erstes_licht','Erstes Licht',null],['scene.fernseher_zuflucht_am_meer','Zuflucht am Meer',null,1]],
+ {rgb:[96,120,255],bri:110,changed:2400e3});
+hueRoom('light.kuche','Küche',true,[['light.hue_essential_spot_1_3','Arbeitsfläche links','unavailable'],['light.hue_essential_spot_1_2','Arbeitsfläche mitte','unavailable'],['light.hue_essential_spot_1','Arbeitsfläche rechts','on',[255,200,140]]],
+ [['scene.kuche_hell','Hell',600e3],['scene.kuche_entspannen','Abend',86400e3],['scene.kuche_kuhl_hell','Kühl',86400e3*2],['scene.kuche_marchenbuch','Märchenbuch',86400e3*3,1],['scene.kuche_eisiger_schimmer','Eisiger Schimmer',86400e3*4]],
+ {mode:'color_temp',ct:2700,rgb:[255,201,133],bri:230,changed:900e3});
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -202,7 +215,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card',light:'hc-light-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
-card.setConfig(q.get('card')==='vac'?{entity:VC.entity||'vacuum.wohnzimmer_robovac_unten'}:q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
+card.setConfig(q.get('card')==='light'?{entity:LI.entity||'light.fernseher'}:q.get('card')==='vac'?{entity:VC.entity||'vacuum.wohnzimmer_robovac_unten'}:q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>
