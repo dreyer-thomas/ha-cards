@@ -202,7 +202,7 @@ type: custom:hc-appletv-card
 
 ![](screenshots/appletv.png)
 
-- Was gerade läuft: Cover (unscharf als Hintergrund), App, Titel, Serie/Interpret, Fortschritt mit Zeit
+- Was gerade läuft: Cover (unscharf als Hintergrund), App, Titel, Serie/Interpret, Fortschritt mit Zeit; ohne Cover eine farbige Kachel mit den Anfangsbuchstaben der App
 - Zurück / Abspielen-Pause / Weiter, Lautstärke, Aufwecken/Ruhezustand
 - Apps mit einem Tipp starten (Schnellwahl über `apps: [Netflix, ZDF, …]`, „+n“ zeigt alle)
 - Fernbedienung: Steuerkreuz, Zurück, Home, Menü, Wiedergabe, ±10 s

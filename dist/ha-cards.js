@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.13.3";
+const HC_VERSION = "0.13.4";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -4142,6 +4142,15 @@ class HcReceiverCard extends HcMediaBase {
 }
 
 // ---- Apple TV ----
+// Kachel statt Cover: Anfangsbuchstaben der App auf einer Farbe, die sich aus dem Namen ergibt
+function hcAppTile(name) {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  const words = n.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const ini = (words.length > 1 ? words[0][0] + words[1][0] : n.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2)).toUpperCase();
+  let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return `<div class="art app" style="--h:${h}"><span>${hcEsc(ini)}</span></div>`;
+}
 const HC_ATV_APPS = ["Netflix", "Prime Video", "YouTube", "ARD Mediathek", "ZDF", "Das Erste", "Tagesschau", "Spotify", "Musik", "TV"];
 class HcAppleTvCard extends HcMediaBase {
   static getStubConfig(hass) {
@@ -4188,7 +4197,7 @@ class HcAppleTvCard extends HcMediaBase {
         ${pic ? '<div class="artbg"></div>' : ""}
         <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(24 * 3600e3, unav)}</div>
         <div class="np">
-          ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : `<div class="art ph">${hcIcon("tv")}</div>`}
+          ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : on && appName ? hcAppTile(appName) : `<div class="art ph">${hcIcon("tv")}</div>`}
           <div class="npt">
             <div class="npa">${hcEsc(on ? (ov ? "Apple TV" : appName || "Apple TV") : unav ? "nicht erreichbar" : "Standby")}</div>
             <div class="npn">${hcEsc(on ? title : "Apple TV schläft")}</div>
@@ -4261,6 +4270,8 @@ class HcAppleTvCard extends HcMediaBase {
       .np { position: relative; display: flex; gap: 16px; align-items: center; padding: 58px 18px 0; }
       .art { flex: none; width: 112px; height: 112px; border-radius: 12px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.35); background: #2a2f3a; }
       .art.ph { display: grid; place-items: center; } .art.ph .ic { width: 44px; height: 44px; fill: #6b7587; }
+      .art.app { display: grid; place-items: center; background: linear-gradient(145deg, hsl(var(--h) 55% 48%), hsl(calc(var(--h) + 30) 60% 32%)); }
+      .art.app span { color: #fff; font-size: 40px; font-weight: 800; letter-spacing: -1px; text-shadow: 0 2px 6px rgba(0,0,0,.25); }
       .hero.atv.light .art.ph { background: #d8dde4; } .hero.atv.light .art.ph .ic { fill: #9aa4b2; }
       .npt { flex: 1; min-width: 0; color: #fff; } .hero.atv.light .npt { color: #1c2b4a; }
       .npa { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .7; }
