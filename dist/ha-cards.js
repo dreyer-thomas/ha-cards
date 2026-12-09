@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.9.3";
+const HC_VERSION = "0.10.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -64,6 +64,10 @@ const HC_ICONS = {
   bell: "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21",
   map: "M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z",
   dock: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
+  images: "M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  left: "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z",
+  right: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
 };
 
 const hcIcon = (name, cls = "") =>
@@ -2512,6 +2516,49 @@ class HcCameraCard extends HcBaseCard {
     return pe && ev[0].t - pe.t < 60000 ? pe : ev[0];
   }
 
+  // Ereignisbilder (Ringpuffer events/<kamera>_0..9.jpg, Automation „Kamera-Ereignisbild“): neu laden, wenn der Zähler counter.kamera_ereignis_<kamera> weiterzählt
+  _loadEvImgs(i) {
+    const base = this._snapBase();
+    if (!base || this._config.events === false) return;
+    const obj = this._map[`c${i}`].split(".")[1];
+    const ctr = this._hass.states[`counter.kamera_ereignis_${obj}`];
+    if (!ctr) return;
+    const key = `${ctr.state}`;
+    if (this._evKey?.[i] === key) return;
+    this._evKey = { ...(this._evKey || {}), [i]: key };
+    const slots = Number(this._config.event_slots ?? 10);
+    Promise.all(Array.from({ length: slots }, (_, k) => fetch(`${base}events/${obj}_${k}.jpg?h=${Date.now()}`, { method: "HEAD", cache: "no-store" })
+      .then((res) => { const tt = res.ok ? Date.parse(res.headers.get("last-modified") || "") : NaN; return Number.isFinite(tt) ? { k, t: tt, url: `${base}events/${obj}_${k}.jpg?v=${tt}` } : null; })
+      .catch(() => null))).then((list) => {
+      this._evImgs = { ...(this._evImgs || {}), [i]: list.filter(Boolean).sort((a, b) => b.t - a.t) };
+      this._last = ""; this._paint();
+    });
+  }
+
+  _when(t) {
+    const d = new Date(t), today = new Date(), y = new Date(); y.setDate(today.getDate() - 1);
+    const day = d.toDateString() === today.toDateString() ? "heute" : d.toDateString() === y.toDateString() ? "gestern" : d.toLocaleDateString(this._lang, { weekday: "short", day: "numeric", month: "numeric" });
+    return `${day} ${this._clock(t)} Uhr`;
+  }
+
+  _gallery() {
+    const g = this._gal;
+    if (!g) return "";
+    const list = this._evImgs?.[g.i] || [];
+    const cam = (this._cams || []).find((c) => c.i === g.i);
+    if (!list.length || !cam) return "";
+    const idx = Math.min(g.idx, list.length - 1);
+    const cur = list[idx];
+    return `<div class="gal" role="dialog" aria-label="${hcEsc(cam.name)}: Ereignisbilder">
+      <div class="galtop"><div><b>${hcEsc(cam.name)}</b><span>${hcEsc(this._when(cur.t))} · ${idx + 1}/${list.length}</span></div>
+        <button class="galx" data-action="galx" aria-label="Schließen">${hcIcon("close")}</button></div>
+      <div class="galimg"><img src="${hcEsc(cur.url)}" alt="Ereignisbild ${hcEsc(this._when(cur.t))}">
+        ${idx < list.length - 1 ? `<button class="galnav l" data-action="galn" aria-label="Älteres Bild">${hcIcon("left")}</button>` : ""}
+        ${idx > 0 ? `<button class="galnav r" data-action="galp" aria-label="Neueres Bild">${hcIcon("right")}</button>` : ""}</div>
+      <div class="galthumbs">${list.map((e, k) => `<button class="${k === idx ? "sel" : ""}" data-action="galt:${k}" aria-label="${hcEsc(this._when(e.t))}"><img src="${hcEsc(e.url)}" alt="" loading="lazy"><span>${hcEsc(this._clock(e.t))}</span></button>`).join("")}</div>
+    </div>`;
+  }
+
   // Zeitpunkte der letzten Bewegung/Person aus dem Verlauf holen (übersteht Neustarts), alle 10 min
   _loadEvents() {
     if (this._evLoading || (this._evAt && Date.now() - this._evAt < 600000)) return;
@@ -2638,6 +2685,7 @@ class HcCameraCard extends HcBaseCard {
     const cams = this._cams || [];
     if (cams.some((c) => this._streaming(c.i)) && !this._tick) this._tick = setInterval(() => this._tickLive(), 2000);
     this._loadEvents();
+    cams.forEach((c) => this._loadEvImgs(c.i));
     if (!this._snapTimer && this._snapBase()) { this._snapTimer = setInterval(() => this._checkSnaps(), 120000); setTimeout(() => this._checkSnaps(), 0); }
     const alarm = this._st("alarm");
     const aState = alarm?.state;
@@ -2677,6 +2725,7 @@ class HcCameraCard extends HcBaseCard {
         <div class="ctop">${useFrame ? `<span class="live wait">Bild ${hcEsc(this._since(frame.t))}</span>` : streaming ? `<span class="livebox"><span class="live">LIVE</span><button class="stopb" data-action="stop:${i}" aria-label="Livebild beenden">${hcIcon("stop")}</button></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
         <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
           <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
+        ${this._evImgs?.[i]?.length ? `<button class="evb" data-action="gal:${i}" aria-label="${hcEsc(c.name)}: ${this._evImgs[i].length} Ereignisbilder">${hcIcon("images")}${this._evImgs[i].length}</button>` : ""}
         <div class="play">${hcIcon("play")}</div>
       </div>`;
     }).join("");
@@ -2691,11 +2740,20 @@ class HcCameraCard extends HcBaseCard {
           ${alarm ? `<div class="amodes ${triggered ? "trig" : ""}">${modes}</div>` : ""}
         </div>
         <div class="grid">${tiles}</div>
+        ${this._gallery()}
       </div>`;
   }
 
   _action(a) {
     if (a.startsWith("live:")) { this._live(Number(a.slice(5))); return; }
+    if (a.startsWith("gal:")) { this._gal = { i: Number(a.slice(4)), idx: 0 }; this._last = ""; this._paint(); return; }
+    if (a === "galx") { this._gal = null; this._last = ""; this._paint(); return; }
+    if (a === "galn" || a === "galp" || a.startsWith("galt:")) {
+      const n = (this._evImgs?.[this._gal?.i] || []).length;
+      if (!this._gal || !n) return;
+      const idx = a === "galn" ? this._gal.idx + 1 : a === "galp" ? this._gal.idx - 1 : Number(a.slice(5));
+      this._gal = { ...this._gal, idx: Math.max(0, Math.min(n - 1, idx)) }; this._last = ""; this._paint(); return;
+    }
     if (a.startsWith("stop:")) { this._stop(Number(a.slice(5))); return; }
     if (!a.startsWith("alarm:")) return;
     const m = HC_ALARM_MODES.find(([st]) => st === a.slice(6));
@@ -2748,6 +2806,25 @@ class HcCameraCard extends HcBaseCard {
       .play .ic { width: 44px; height: 44px; fill: #fff; padding: 10px; border-radius: 50%; background: rgba(0,0,0,.45); }
       .cam:hover .play, .cam:focus-visible .play { opacity: 1; }
       .hint { color: #7d8aa8; font-size: 12px; margin-top: 10px; text-align: center; }
+      .cw { position: relative; }
+      .evb { position: absolute; right: 8px; bottom: 8px; z-index: 5; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 800; }
+      .evb .ic { width: 15px; height: 15px; fill: #fff; } .evb:hover { background: #2f7fe0; }
+      .gal { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: inherit;
+        background: rgba(10,14,26,.96); backdrop-filter: blur(6px); }
+      .galtop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .galtop b { display: block; font-size: 18px; } .galtop span { color: var(--hc-fg2); font-size: 13px; }
+      .galx { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.1); }
+      .galx .ic { width: 20px; height: 20px; fill: #fff; } .galx:hover { background: rgba(255,255,255,.2); }
+      .galimg { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: #000; }
+      .galimg img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+      .galnav { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.55); }
+      .galnav .ic { width: 26px; height: 26px; fill: #fff; } .galnav:hover { background: #2f7fe0; }
+      .galnav.l { left: 8px; } .galnav.r { right: 8px; }
+      .galthumbs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; flex: none; }
+      .galthumbs button { position: relative; flex: none; width: 74px; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; opacity: .6; outline: 2px solid transparent; }
+      .galthumbs button.sel { opacity: 1; outline-color: #2f7fe0; } .galthumbs button:hover { opacity: 1; }
+      .galthumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .galthumbs span { position: absolute; left: 3px; bottom: 2px; font-size: 10px; font-weight: 800; text-shadow: 0 1px 2px #000; }
       @media (max-width: 380px) { .grid { grid-template-columns: 1fr; } }
       @media (prefers-reduced-motion: reduce) { .pulse, .amodes.trig { animation: none; } }`;
   }

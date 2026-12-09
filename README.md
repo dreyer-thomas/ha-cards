@@ -170,6 +170,9 @@ type: custom:hc-camera-card
 ```
 
   Anderer Ordner: `snapshot_url: /local/…/`, abschalten mit `snapshot_url: false`.
+- Ereignisbilder: Legt eine Automation bei Bewegung Bilder als `/config/www/hc-cams/events/<kamera>_0.jpg … _9.jpg` ab
+  (Ringpuffer) und zählt dabei `counter.kamera_ereignis_<kamera>` hoch, zeigt die Kachel ein Bildsymbol mit der Anzahl.
+  Ein Tipp darauf öffnet die Bilder mit Datum und Uhrzeit zum Durchblättern. Abschalten: `events: false`.
 
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
