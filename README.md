@@ -157,6 +157,8 @@ type: custom:hc-camera-card
 - Livebild schnell per WebRTC: Ist die App **go2rtc** installiert, öffnet ein Tipp ein eigenes Vollbild mit dem go2rtc-Player
   (Bild nach wenigen Sekunden, ✕ oder Esc beendet den Stream). Ohne go2rtc oder mit `player: ha` die große Ansicht von Home Assistant.
   Benötigt ein Administrator-Konto (Ingress); sonst `go2rtc_url: http://<host>:1984/`. Andere Kameras: `streams: { camera.x: <go2rtc-Name> }`.
+- Die HomeBase kann nur ein Livebild gleichzeitig. Läuft noch eine andere Kamera, wird sie erst beendet; hängt sie, startet die Karte kein neues Bild
+  (go2rtc bekommt alle Kameras über denselben Eingang, sonst käme das Bild der falschen Kamera) und meldet das.
 - Tipp auf eine Kamera startet das Livebild (P2P) und öffnet es, sobald es läuft; „LIVE“ mit ■ zum Beenden,
   automatisches Ende nach `live_minutes` (Standard 3, 0 = nie). Benötigt die App **go2rtc** (AlexxIT)
 - Letztes Bild bleibt stehen: Beim Beenden eines Livebilds speichert die Karte ein Standbild unter `/config/www/hc-cams/<kamera>.jpg`;

@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.14.0";
+const HC_VERSION = "0.14.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2785,7 +2785,17 @@ class HcCameraCard extends HcBaseCard {
         const t0 = Date.now();
         const free = () => {
           const still = busy.some((j) => this._hass.states[this._map[`c${j}`]]?.state === "streaming" || /streaming|preparing/i.test(this._st(`c${j}_stream`)?.state || ""));
-          if (!still || Date.now() - t0 > 8000) {
+          if (still && Date.now() - t0 > 12000) {
+            // Hängt der andere Stream, kämen dessen Bilder unter falschem Namen (go2rtc bekommt alle Kameras über denselben Eingang)
+            const names = (this._cams || []).filter((c) => busy.includes(c.i)).map((c) => c.name).join(", ");
+            const msg = `${names || "Eine andere Kamera"} lässt sich gerade nicht beenden. Bitte gleich noch einmal versuchen; hilft das nicht, die App „eufy-security-ws“ neu starten.`;
+            const w = this._player?.sr.querySelector(".wait");
+            if (w && this._player.i === i) { w.textContent = msg; w.style.cssText += "max-width:80%;text-align:center;font-weight:500"; }
+            else this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: msg }, bubbles: true, composed: true }));
+            busy.forEach((j) => this._stop(j, true));
+            return;
+          }
+          if (!still) {
             setTimeout(() => {
               if (opened && !(this._player && this._player.i === i)) return; // Fenster wurde inzwischen geschlossen
               const w = this._player?.sr.querySelector(".wait"); if (w) w.textContent = "Kamera wird geweckt …";
