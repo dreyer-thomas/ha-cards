@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.10.1";
+const HC_VERSION = "0.10.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2724,8 +2724,9 @@ class HcCameraCard extends HcBaseCard {
         <div class="shade"></div>
         <div class="ctop">${useFrame ? `<span class="live wait">Bild ${hcEsc(this._since(frame.t))}</span>` : streaming ? `<span class="livebox"><span class="live">LIVE</span><button class="stopb" data-action="stop:${i}" aria-label="Livebild beenden">${hcIcon("stop")}</button></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
         <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
-          <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
-        ${this._evImgs?.[i]?.length ? `<button class="evb" data-action="gal:${i}" aria-label="${hcEsc(c.name)}: ${this._evImgs[i].length} Ereignisbilder">${hcIcon("images")}${this._evImgs[i].length}</button>` : ""}
+          ${this._evImgs?.[i]?.length
+            ? `<button class="evt evlink" data-action="gal:${i}" aria-label="${hcEsc(c.name)}: ${this._evImgs[i].length} Ereignisbilder ansehen">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon("images")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span><b>${this._evImgs[i].length}</b></button>`
+            : `<div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div>`}</div>
         <div class="play">${hcIcon("play")}</div>
       </div>`;
     }).join("");
@@ -2807,6 +2808,11 @@ class HcCameraCard extends HcBaseCard {
       .cam:hover .play, .cam:focus-visible .play { opacity: 1; }
       .hint { color: #7d8aa8; font-size: 12px; margin-top: 10px; text-align: center; }
       .cw { position: relative; }
+      .evlink { display: flex; align-items: center; gap: 6px; max-width: calc(100% + 12px); box-sizing: border-box; text-align: left; position: relative; z-index: 5; margin: 0 -6px -3px; padding: 3px 6px; border-radius: 8px; background: rgba(0,0,0,.45); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+      .evlink span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+      .evlink b { flex: none; min-width: 18px; padding: 0 5px; border-radius: 6px; background: #2f7fe0; font-size: 11px; line-height: 17px; text-align: center; }
+      .evlink:hover { background: #2f7fe0; } .evlink:hover b { background: rgba(255,255,255,.25); }
+      .live { white-space: nowrap; }
       .evb { position: absolute; right: 8px; bottom: 8px; z-index: 5; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; font-weight: 800; }
       .evb .ic { width: 15px; height: 15px; fill: #fff; } .evb:hover { background: #2f7fe0; }
       .gal { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: inherit;
