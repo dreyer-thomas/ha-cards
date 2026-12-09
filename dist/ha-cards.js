@@ -14,7 +14,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.8.3";
+const HC_VERSION = "0.8.4";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2790,8 +2790,13 @@ class HcVacuumCard extends HcBaseCard {
     const battery = this._num("battery") ?? (Number.isFinite(a.battery_level) ? a.battery_level : null);
     const charging = this._on("charging") === true || /charg/i.test(this._st("status")?.state || a.status || "") ;
     const err = this._st("error")?.state, warn = this._st("warning")?.state;
-    const area = this._num("area") ?? (Number.isFinite(a.cleaning_area) ? a.cleaning_area : null);
-    const time = this._num("time") ?? (Number.isFinite(a.cleaning_time) ? a.cleaning_time / (a.cleaning_time > 600 ? 60 : 1) : null);
+    // aktuelle Reinigung (wächst) bzw. letzte Reinigung; Geräte ohne Werte (0) zeigen beim Saugen die Zeit seit Start
+    let area = this._num("area") ?? (Number.isFinite(a.cleaning_area) ? a.cleaning_area : null);
+    let time = this._num("time") ?? (Number.isFinite(a.cleaning_time) ? a.cleaning_time / (a.cleaning_time > 600 ? 60 : 1) : null);
+    const startedAt = vac && vac.state === "cleaning" ? Date.parse(vac.last_changed) : NaN;
+    if (!this._map.time && !time && Number.isFinite(startedAt)) time = Math.max(0, Math.floor((Date.now() - startedAt) / 60000));
+    else if (!this._map.time && !time) time = null;
+    if (!this._map.area && !area) area = null;
     const since = vac ? Date.parse(vac.last_changed) : NaN;
     const busy = state === "cleaning" || state === "returning";
     const active = this._roomRun && Date.now() - this._roomRun.t < 4 * 3600e3 && busy ? this._roomRun.name : null;
@@ -2840,8 +2845,8 @@ class HcVacuumCard extends HcBaseCard {
         <div class="sub">${hcEsc(sub)}</div>
         <div class="vstats">
           <button class="vs click" data-more="${this._map.battery ? "battery" : "vac"}"><b class="${batCls}">${battery === null ? "–" : this._fmt(battery)}<small>%</small></b><span>Akku${charging && state === "docked" ? " · lädt" : ""}</span></button>
-          <button class="vs click" data-more="${this._map.area ? "area" : "vac"}"><b>${area === null ? "–" : this._fmt(area)}<small>m²</small></b><span>Fläche</span></button>
-          <button class="vs click" data-more="${this._map.time ? "time" : "vac"}"><b>${time === null ? "–" : this._fmt(time)}<small>min</small></b><span>Dauer</span></button>
+          <button class="vs click" data-more="${this._map.area ? "area" : "vac"}"><b>${area === null ? "–" : `${this._fmt(area)}<small>m²</small>`}</b><span>${busy ? "Fläche jetzt" : "letzte Fläche"}</span></button>
+          <button class="vs click" data-more="${this._map.time ? "time" : "vac"}"><b>${time === null ? "–" : `${this._fmt(time)}<small>min</small>`}</b><span>${busy ? "Dauer jetzt" : "letzte Dauer"}</span></button>
         </div>
         <div class="vctl">${controls}</div>
         ${fanRow ? `<div class="lbl">Saugkraft</div>${fanRow}` : ""}
