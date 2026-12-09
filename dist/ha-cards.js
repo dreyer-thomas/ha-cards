@@ -14,7 +14,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.8.1";
+const HC_VERSION = "0.8.3";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2832,8 +2832,9 @@ class HcVacuumCard extends HcBaseCard {
     const warnTxt = !hcNoError(warn) ? warn : null;
     const errTxt = state !== "error" && !hcNoError(err) ? err : null;
     const batCls = battery === null ? "" : battery <= 20 ? "red" : battery <= 40 ? "amber" : "green";
+    const hero = this._heroVac(state, charging, battery);
+    this._parts = { top: hero.top, scene: hero.scene };
     return `
-      ${this._heroVac(state, charging, battery)}
       <div class="main">
         <div class="head ${state === "error" || state === "unavailable" ? "bad" : ""}">${hcEsc(head)}</div>
         <div class="sub">${hcEsc(sub)}</div>
@@ -2881,7 +2882,8 @@ class HcVacuumCard extends HcBaseCard {
         const d = `M${s.points.map((p) => `${(p[0] * W).toFixed(1)} ${(p[1] * H).toFixed(1)}`).join("L")}Z`;
         return `<g class="room ov tap ${active && s.name === active ? "on" : ""}" style="--rc:${color(i)}" data-action="room:${rooms.indexOf(room)}" role="button" tabindex="0" aria-label="${hcEsc(s.name)} saugen"><path d="${d}"/></g>`;
       }).join("");
-      body = `<div class="mimg"><img src="${hcEsc(src)}" alt="Karte" onerror="this.closest('.msec').style.display='none'">${ov ? `<svg viewBox="0 0 ${W} ${H.toFixed(0)}" preserveAspectRatio="none">${ov}</svg>` : ""}</div>`;
+      this._mapSrc = src;
+      body = `<div class="mimg" data-map="1">${ov ? `<svg viewBox="0 0 ${W} ${H.toFixed(0)}" preserveAspectRatio="none">${ov}</svg>` : ""}</div>`;
     } else if (shapes.length) {
       const asp = this._aspect || 1;
       const W = 1000, H = 1000 * asp;
@@ -2948,9 +2950,8 @@ class HcVacuumCard extends HcBaseCard {
     const led = state === "error" ? "#ff5f57" : state === "cleaning" ? "#4aa3ff" : charging ? "#3ddc84" : "#cfd8e3";
     const brush = (x, y) => `<g transform="translate(${x} ${y})"><g class="sbr ${spin ? "spin" : ""}"><circle r="11" fill="none"/><path d="M0 0 L0 -11 M0 0 L9.5 5.5 M0 0 L-9.5 5.5"/></g></g>`;
     const charge = state === "docked" && charging && (battery === null || battery < 100);
-    return `
-      <div class="hero vacx light">
-        <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(6 * 3600e3, state === "unavailable" || state === "error")}</div>
+    const top = `<div class="hero__title">${hcEsc(name)}</div>${this._pill(6 * 3600e3, state === "unavailable" || state === "error")}`;
+    return { top, scene: `
         <svg class="scene" viewBox="0 0 400 170" role="img" aria-label="${hcEsc(HC_VAC_STATES[state] || state)}">
           <defs>
             <radialGradient id="vbody" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e3e8ef"/><stop offset="1" stop-color="#c3ccd8"/></radialGradient>
@@ -2964,7 +2965,7 @@ class HcVacuumCard extends HcBaseCard {
             <circle cx="358" cy="74" r="4" class="dled ${charge ? "pulse" : ""}" style="fill:${charging ? "#3ddc84" : "#9aa6b4"}"/>
             ${charge ? `<path class="bolt" d="M361 96 l-7 12 h5 l-3 10 l8 -13 h-5 l3 -9 z"/>` : ""}
           </g>
-          <g class="bot ${state === "error" ? "err" : ""}" ${pos ? `transform="${pos}"` : ""}>
+          <g class="bot ${state === "error" ? "err" : ""} ${motion ? "moving" : ""}" ${pos ? `transform="${pos}"` : ""}>
             ${motion}
             <ellipse cx="2" cy="4" rx="33" ry="32" class="shadow"/>
             ${state === "error" ? `<circle r="38" class="ering"/>` : ""}
@@ -2973,10 +2974,45 @@ class HcVacuumCard extends HcBaseCard {
             <circle r="21" class="ring"/>
             <circle cx="-6" cy="0" r="9" class="lidar"/><circle cx="-8" cy="-2" r="3" class="lidar2"/>
             <circle cx="12" cy="0" r="2.6" style="fill:${led}" class="led"/>
-            ${brush(20, -21)}${brush(20, 21)}
+            ${brush(20, -21)}
           </g>
-        </svg>
-      </div>`;
+        </svg>` };
+  }
+
+  // Teile einzeln erneuern: die Bühne (Animation) und das Kartenbild nur, wenn sich wirklich etwas ändert –
+  // sonst springt der fahrende Roboter bei jeder Aktualisierung an den Anfang und das Bild flackert
+  _paint() {
+    if (!this.shadowRoot || !this._config) return;
+    if (!this._hass || !this._map) { this._skel = null; super._paint(); return; }
+    if (this._last === "" || !this._skel || this._skel.getRootNode() !== this.shadowRoot) {
+      this.shadowRoot.innerHTML = `<style>${HC_STYLES}${this._styles()}</style><ha-card><div class="hero vacx light"><div class="hero__top"></div><div class="vscene"></div></div><div class="vbody"></div></ha-card>`;
+      this._skel = this.shadowRoot.querySelector("ha-card");
+      this._pc = {};
+      this._last = "x";
+    }
+    const body = this._render();
+    const parts = { ".hero__top": this._parts.top, ".vscene": this._parts.scene, ".vbody": body };
+    for (const [sel, html] of Object.entries(parts)) {
+      if (this._pc[sel] === html) continue;
+      this._pc[sel] = html;
+      this._skel.querySelector(sel).innerHTML = html;
+    }
+    this._placeMap();
+  }
+
+  // Kartenbild bleibt dasselbe Element; ein neues Bild wird erst vorgeladen und dann getauscht
+  _placeMap() {
+    const holder = this._skel.querySelector(".mimg[data-map]");
+    if (!holder || !this._mapSrc) return;
+    if (!this._mapImg) { this._mapImg = document.createElement("img"); this._mapImg.alt = "Karte"; }
+    if (this._mapImg.parentNode !== holder) holder.insertBefore(this._mapImg, holder.firstChild);
+    const src = this._mapSrc;
+    if (this._mapWant === src) return;
+    this._mapWant = src;
+    const pre = new Image();
+    pre.onload = () => { if (this._mapWant === src) this._mapImg.src = src; };
+    pre.onerror = () => { if (!this._mapImg.getAttribute("src")) { const s = holder.closest(".msec"); if (s) s.style.display = "none"; } };
+    pre.src = src;
   }
 
   _call(domain, service, data) {
@@ -3034,6 +3070,7 @@ class HcVacuumCard extends HcBaseCard {
       .scene .body { stroke: #aeb8c5; stroke-width: 1.5; }
       .scene .bumper { fill: none; stroke: #3a4352; stroke-width: 4.5; stroke-linecap: round; }
       .scene .ring { fill: none; stroke: rgba(40,55,75,.09); stroke-width: 1.5; }
+      .scene .bot.moving { animation: hc-vfade .5s ease-out; } @keyframes hc-vfade { from { opacity: 0; } }
       .scene .lidar { fill: #2b3240; } .scene .lidar2 { fill: rgba(255,255,255,.35); }
       .scene .sbr path { stroke: #5c6879; stroke-width: 2; stroke-linecap: round; }
       .scene .sbr { transform-box: fill-box; transform-origin: center; } .scene .sbr.spin { animation: hc-spin .35s linear infinite; }
