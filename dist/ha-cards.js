@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.9.1";
+const HC_VERSION = "0.9.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2658,7 +2658,6 @@ class HcCameraCard extends HcBaseCard {
           ${alarm ? `<div class="amodes ${triggered ? "trig" : ""}">${modes}</div>` : ""}
         </div>
         <div class="grid">${tiles}</div>
-        <div class="hint">Tippen startet das Livebild (dauert einige Sekunden). Es endet nach ${hcEsc(String(this._config.live_minutes ?? 3))} min von selbst oder mit ■ – spart Akku. Das letzte Bild bleibt stehen.</div>
       </div>`;
   }
 
