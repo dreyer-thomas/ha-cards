@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.10.2";
+const HC_VERSION = "0.11.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2596,28 +2596,133 @@ class HcCameraCard extends HcBaseCard {
   }
 
   // Livebild: starten (P2P), große Ansicht öffnen, sobald es läuft; nach live_minutes (Standard 3) automatisch stoppen
+  // ---- Livebild über den Player der go2rtc-App (WebRTC, schnell) – sonst große Ansicht von Home Assistant (HLS) ----
+  // go2rtc-Adresse: Konfiguration go2rtc_url, sonst Ingress der installierten go2rtc-App (nur Administratoren)
+  _go2rtc() {
+    if (this._config.player === "ha") return Promise.resolve(null);
+    if (this._g2p) return this._g2p;
+    const cfg = this._config.go2rtc_url;
+    this._g2p = (cfg ? Promise.resolve({ base: cfg.replace(/\/?$/, "/"), ingress: cfg.includes("/api/hassio_ingress/") })
+      : this._hass.callWS({ type: "supervisor/api", endpoint: "/addons", method: "get" }).then((r) => {
+        const a = (r?.addons || []).find((x) => /go2rtc/.test(x.slug) && x.state === "started");
+        if (!a) return null;
+        return this._hass.callWS({ type: "supervisor/api", endpoint: `/addons/${a.slug}/info`, method: "get" })
+          .then((info) => (info?.ingress_url ? { base: info.ingress_url, ingress: true } : null));
+      })).catch(() => null);
+    return this._g2p;
+  }
+
+  // Ingress braucht ein Sitzungs-Cookie (wie die Seitenleisten-Panels von Apps), alle 60 s bestätigen
+  _ingressSession() {
+    return this._hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" }).then((s) => {
+      const set = (id) => { document.cookie = `ingress_session=${id};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`; };
+      set(s.session);
+      clearInterval(this._ingTimer);
+      this._ingTimer = setInterval(() => this._hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session: s.session } })
+        .catch(() => this._ingressSession()), 60000);
+    });
+  }
+
+  _streamName(i) {
+    const camId = this._map[`c${i}`];
+    const own = this._config.streams?.[camId];
+    if (own) return own;
+    const dev = this._hass.devices?.[this._hass.entities?.[camId]?.device_id];
+    const idf = (dev?.identifiers || []).find((x) => x[0] === (this._config.platform || "eufy_security"));
+    return idf ? idf[1] : null;
+  }
+
+  _openPlayer(i, g) {
+    this._closePlayer(false);
+    const cam = (this._cams || []).find((c) => c.i === i);
+    const host = document.createElement("div");
+    host.className = "hc-cam-player";
+    const sr = host.attachShadow({ mode: "open" });
+    const frame = this._frames?.[i] || this._snaps?.[i];
+    sr.innerHTML = `<style>
+      .bg { position: fixed; inset: 0; z-index: 10000; background: rgba(5,8,16,.92); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; font-family: var(--paper-font-body1_-_font-family, system-ui, sans-serif); }
+      .box { width: min(100%, 1280px); display: flex; flex-direction: column; gap: 10px; }
+      .top { display: flex; justify-content: space-between; align-items: center; color: #e9eefc; }
+      .top b { font-size: 20px; } .top span { color: #9aa8c7; font-size: 14px; margin-left: 10px; }
+      .x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 22px; cursor: pointer; }
+      .x:hover { background: #d9534f; }
+      .vid { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 90px); width: 100%; border-radius: 14px; overflow: hidden; background: #000 center / contain no-repeat; }
+      iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .3s; }
+      iframe.on { opacity: 1; }
+      .wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.55); }
+    </style>
+    <div class="bg"><div class="box">
+      <div class="top"><div><b>${hcEsc(cam?.name || "Kamera")}</b><span class="st">verbinde …</span></div><button class="x" aria-label="Schließen">✕</button></div>
+      <div class="vid" style="${frame ? `background-image:url('${hcEsc(frame.url)}')` : ""}"><div class="wait">Kamera wird geweckt …</div></div>
+    </div></div>`;
+    sr.querySelector(".x").addEventListener("click", () => this._closePlayer(true));
+    sr.querySelector(".bg").addEventListener("click", (ev) => { if (ev.target.classList.contains("bg")) this._closePlayer(true); });
+    this._escKey = (ev) => { if (ev.key === "Escape") this._closePlayer(true); };
+    document.addEventListener("keydown", this._escKey);
+    document.body.appendChild(host);
+    this._player = { host, sr, i, g };
+  }
+
+  // Player laden, sobald die Kamera sendet (+ kurze Pause, bis go2rtc die Bilddaten hat)
+  _loadPlayer(i) {
+    const p = this._player;
+    if (!p || p.i !== i || p.loaded) return;
+    p.loaded = true;
+    const name = this._streamName(i);
+    const ifr = document.createElement("iframe");
+    ifr.allow = "autoplay; fullscreen";
+    ifr.src = `${p.g.base}stream.html?src=${encodeURIComponent(name)}&mode=webrtc,mse`;
+    ifr.addEventListener("load", () => setTimeout(() => {
+      ifr.classList.add("on");
+      const w = p.sr.querySelector(".wait"); if (w) w.remove();
+      const st = p.sr.querySelector(".st"); if (st) st.textContent = "live";
+    }, 800));
+    p.sr.querySelector(".vid").appendChild(ifr);
+  }
+
+  _closePlayer(stop) {
+    const p = this._player;
+    if (!p) return;
+    this._player = null;
+    clearInterval(this._ingTimer);
+    document.removeEventListener("keydown", this._escKey);
+    p.host.remove();
+    if (stop && this._streaming(p.i)) this._stop(p.i);
+  }
+
   _live(i) {
     const camId = this._map[`c${i}`];
-    const open = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camId }, bubbles: true, composed: true }));
+    const openHa = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camId }, bubbles: true, composed: true }));
     const start = this._map[`c${i}_start`];
-    if (!start || this._streaming(i)) { open(); return; }
-    this._starting = { ...(this._starting || {}), [i]: Date.now() };
-    if (this._stopped) delete this._stopped[i];
-    this._last = ""; this._paint();
-    this._hass.callService("button", "press", { entity_id: start }).then(() => {
-      const t0 = Date.now();
-      const wait = () => {
-        // Home Assistant braucht nach Stream-Beginn einige Sekunden bis zum ersten Schlüsselbild, sonst bleibt die Ansicht schwarz
-        if (this._streaming(i) || Date.now() - t0 > 15000) { setTimeout(open, (this._config.open_delay ?? 6) * 1000); return; }
-        setTimeout(wait, 500);
+    const run = (g) => {
+      const useG = g && this._streamName(i);
+      if (useG) this._openPlayer(i, g);
+      const ready = () => {
+        if (useG) this._ingressSession().catch(() => {}).finally(() => setTimeout(() => this._loadPlayer(i), (this._config.player_delay ?? 1.5) * 1000));
+        else setTimeout(openHa, (this._config.open_delay ?? 6) * 1000);
       };
-      wait();
-    }).catch((err) => this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true })));
-    const mins = Number(this._config.live_minutes ?? 3);
-    if (mins > 0) {
-      clearTimeout(this._stopTimers?.[i]);
-      this._stopTimers = { ...(this._stopTimers || {}), [i]: setTimeout(() => { if (this._streaming(i)) this._stop(i); }, mins * 60000) };
-    }
+      if (!start || this._streaming(i)) { if (useG) ready(); else openHa(); return; }
+      this._starting = { ...(this._starting || {}), [i]: Date.now() };
+      if (this._stopped) delete this._stopped[i];
+      this._last = ""; this._paint();
+      this._hass.callService("button", "press", { entity_id: start }).then(() => {
+        const t0 = Date.now();
+        const wait = () => {
+          if (this._streaming(i) || Date.now() - t0 > 15000) { ready(); return; }
+          setTimeout(wait, 300);
+        };
+        wait();
+      }).catch((err) => {
+        this._closePlayer(false);
+        this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+      });
+      const mins = Number(this._config.live_minutes ?? 3);
+      if (mins > 0) {
+        clearTimeout(this._stopTimers?.[i]);
+        this._stopTimers = { ...(this._stopTimers || {}), [i]: setTimeout(() => { if (this._streaming(i)) { if (this._player?.i === i) this._closePlayer(false); this._stop(i); } }, mins * 60000) };
+      }
+    };
+    this._go2rtc().then(run, () => run(null));
   }
 
   // laufende Streams: Kachelbild alle 2 s aus dem Kamerabild erneuern (ohne Flackern: erst laden, dann tauschen)
@@ -2637,7 +2742,7 @@ class HcCameraCard extends HcBaseCard {
     }
   }
 
-  disconnectedCallback() { clearInterval(this._tick); this._tick = null; clearInterval(this._snapTimer); this._snapTimer = null; }
+  disconnectedCallback() { clearInterval(this._tick); this._tick = null; clearInterval(this._snapTimer); this._snapTimer = null; this._closePlayer(false); }
 
   // Gespeicherte Standbilder (/local/hc-cams/<kamera>.jpg, vom Skript „Kamera-Schnappschuss“ oder nach einem Livebild):
   // Zeitpunkt aus Last-Modified, alle 2 min prüfen
