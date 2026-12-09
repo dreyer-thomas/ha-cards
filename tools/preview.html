@@ -204,6 +204,13 @@ hueRoom('light.fernseher','TV-Licht',LI.tvOff?false:true,[['light.hue_play_links
 hueRoom('light.kuche','Küche',true,[['light.hue_essential_spot_1_3','Arbeitsfläche links','unavailable'],['light.hue_essential_spot_1_2','Arbeitsfläche mitte','unavailable'],['light.hue_essential_spot_1','Arbeitsfläche rechts','on',[255,200,140]]],
  [['scene.kuche_hell','Hell',600e3],['scene.kuche_entspannen','Abend',86400e3],['scene.kuche_kuhl_hell','Kühl',86400e3*2],['scene.kuche_marchenbuch','Märchenbuch',86400e3*3,1],['scene.kuche_eisiger_schimmer','Eisiger Schimmer',86400e3*4]],
  {mode:'color_temp',ct:2700,rgb:[255,201,133],bri:230,changed:900e3});
+// Fernseher (philips_js)
+const TV = scen.tv || {};
+devices.tvd={name:'Fernseher'};
+add('media_player.65oled754_12_2', TV.off?'off':'on','tvd',{platform:'philips_js',attr:{friendly_name:'65OLED754/12',supported_features:155581,volume_level:TV.vol??0.18,is_volume_muted:false,source:'Watch TV',source_list:['Watch TV','HDMI 1','HDMI 2','HDMI 3','Apple TV','Netflix','YouTube','Prime Video','ARD Mediathek','Kodi'],media_channel:TV.off?undefined:'Das Erste HD',media_title:TV.off?undefined:'Das Erste HD'}});
+add('light.65oled754_12_ambilight', TV.ambi??'on','tvd',{platform:'philips_js',attr:{friendly_name:'Ambilight',effect:'FOLLOW_COLOR: HOT_LAVA',rgb_color:[255,120,40],effect_list:["FOLLOW_COLOR: AUTOMATIC_HUE: Expert","FOLLOW_COLOR: DEEP_WATER","FOLLOW_COLOR: FRESH_NATURE","FOLLOW_COLOR: HOT_LAVA","FOLLOW_COLOR: ISF_BLUE","FOLLOW_COLOR: MANUAL_HUE: Expert","FOLLOW_COLOR: PTA_LOUNGE","Mode: expert","Mode: manual"]}});
+add('remote.65oled754_12_fernbedienung','on','tvd',{platform:'philips_js'});
+add('switch.65oled754_12_ambilight_hue','off','tvd',{platform:'philips_js'});
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -215,7 +222,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card',light:'hc-light-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card',light:'hc-light-card',tv:'hc-tv-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
 card.setConfig(q.get('card')==='light'?{entity:LI.entity||'light.fernseher'}:q.get('card')==='vac'?{entity:VC.entity||'vacuum.wohnzimmer_robovac_unten'}:q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>

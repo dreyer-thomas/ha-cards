@@ -180,6 +180,22 @@ type: custom:hc-camera-card
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
 
+## Fernseher
+
+```yaml
+type: custom:hc-tv-card
+title: Fernseher
+```
+
+![](screenshots/fernseher.png)
+
+- Fernseher an der Wand mit Ambilight-Schein in der aktuellen Farbe, Sender/App auf dem Bildschirm
+- Ein/Aus, Lautstärke (ziehen oder ±), Stumm, Quelle wählen
+- Ambilight an/aus, Modi (Lava, Tiefsee, Natur, Lounge, Expert …), Farbe
+- Fernbedienung: Steuerkreuz mit OK, Zurück, Home, Menü, TV, Sender ±, Wiedergabe, Info
+
+Findet Fernseher, Ambilight und Fernbedienung der Integration **Philips TV** selbst (`entity`, `ambilight`, `remote` zum Überschreiben).
+
 ## Licht (Hue-Raum)
 
 ```yaml
@@ -328,7 +344,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams`, `vac` oder `light`; Testbilder für `cams` und `vac` unter `tools/mock/`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams`, `vac`, `light` oder `tv`; Testbilder für `cams` und `vac` unter `tools/mock/`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 

@@ -8,6 +8,7 @@
  *   custom:hc-printer-card           Drucker (Integration ipp)
  *   custom:hc-vacuum-card            Saugroboter (eufy_clean_local, robovac_mqtt u. a.)
  *   custom:hc-light-card             Licht / Hue-Raum, kompakt
+ *   custom:hc-tv-card                Fernseher (Philips TV) mit Ambilight und Fernbedienung
  *
  * Beide Karten finden ihre Entitäten selbst; die minimale Konfiguration ist nur der Typ.
  * Gestaltung angelehnt an die Karten von BavarianData (Chris Krammer, MIT),
@@ -15,7 +16,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.7";
+const HC_VERSION = "0.12.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -68,6 +69,8 @@ const HC_ICONS = {
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   left: "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z",
   right: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
+  volume: "M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.84 14,18.7V20.77C18,19.86 21,16.28 21,12C21,7.72 18,4.14 14,3.23M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16C15.5,15.29 16.5,13.76 16.5,12M3,9V15H7L12,20V4L7,9H3Z",
+  mute: "M12,4L9.91,6.09L12,8.18M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.62,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.5,12.43 16.5,12.21 16.5,12Z",
 };
 
 const hcIcon = (name, cls = "") =>
@@ -3689,6 +3692,230 @@ class HcLightCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Fernseher (Philips TV, Integration philips_js): An/Aus, Lautstärke, Quelle, Ambilight, Fernbedienung
+// ---------------------------------------------------------------------------
+const HC_AMBI_FX = {
+  "AUTOMATIC_HUE: Expert": "Automatisch", "DEEP_WATER": "Tiefsee", "FRESH_NATURE": "Natur", "HOT_LAVA": "Lava", "ISF_BLUE": "ISF",
+  "MANUAL_HUE: Expert": "Manuell Hue", "PTA_LOUNGE": "Lounge", "Mode: expert": "Expert", "Mode: manual": "Manuell",
+  "Mode: internal": "Intern", "FOLLOW_VIDEO: STANDARD": "Video", "FOLLOW_VIDEO: NATURAL": "Natürlich", "FOLLOW_VIDEO: IMMERSIVE": "Intensiv",
+  "FOLLOW_VIDEO: GAME": "Spiel", "FOLLOW_VIDEO: VIVID": "Lebhaft", "FOLLOW_VIDEO: COMFORT": "Komfort", "FOLLOW_VIDEO: RELAX": "Entspannt",
+  "FOLLOW_AUDIO: ENERGY_ADAPTIVE_BRIGHTNESS": "Musik", "FOLLOW_AUDIO: VU_METER": "VU-Meter", "FOLLOW_AUDIO: SPECTRUM_ANALYZER": "Spektrum",
+  "FOLLOW_AUDIO: RANDOM_PIXEL_FLASH": "Blitze", "FOLLOW_AUDIO: KNIGHT_RIDER_ALTERNATING": "Lauflicht",
+};
+const HC_TV_KEYS = { up: "CursorUp", down: "CursorDown", left: "CursorLeft", right: "CursorRight", ok: "Confirm", back: "Back", home: "Home",
+  menu: "Options", source: "Source", chup: "ChannelStepUp", chdown: "ChannelStepDown", play: "PlayPause", info: "Info", tv: "WatchTV" };
+
+class HcTvCard extends HcBaseCard {
+  static getStubConfig(hass) {
+    const e = hass && Object.values(hass.entities || {}).find((x) => x.platform === "philips_js" && x.entity_id.startsWith("media_player."));
+    return e ? { entity: e.entity_id } : {};
+  }
+  static getConfigElement() { return document.createElement("hc-tv-card-editor"); }
+  _emptyText() { return "Kein Fernseher gefunden (Integration „Philips TV“). Im YAML-Editor entity: media_player.… angeben."; }
+  getCardSize() { return 8; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const ents = Object.values(hass.entities || {});
+    const mp = c.entity || ents.find((e) => e.platform === "philips_js" && e.entity_id.startsWith("media_player."))?.entity_id;
+    if (!mp || !hass.states[mp]) return;
+    const dev = hass.entities[mp]?.device_id;
+    const own = dev ? ents.filter((e) => e.device_id === dev) : [];
+    const map = { tv: mp };
+    const amb = c.ambilight || own.find((e) => e.entity_id.startsWith("light."))?.entity_id;
+    if (amb) map.ambi = amb;
+    const rem = c.remote || own.find((e) => e.entity_id.startsWith("remote."))?.entity_id;
+    if (rem) map.remote = rem;
+    const hue = own.find((e) => /^switch\..*ambilight.*hue/.test(e.entity_id))?.entity_id;
+    if (hue) map.hue = hue;
+    this._deviceId = dev;
+    this._map = map;
+  }
+
+  _fx(e) { const k = String(e).replace(/^FOLLOW_COLOR: /, ""); return HC_AMBI_FX[k] || HC_AMBI_FX[e] || k.replace(/_/g, " ").toLowerCase(); }
+
+  _render() {
+    const tv = this._st("tv"), a = tv?.attributes || {};
+    const on = tv && !["off", "standby", "unavailable", "unknown"].includes(tv.state);
+    const unav = !tv || tv.state === "unavailable";
+    const feat = a.supported_features || 0;
+    const amb = this._st("ambi"), ambOn = amb?.state === "on";
+    const rgb = ambOn && Array.isArray(amb.attributes.rgb_color) ? amb.attributes.rgb_color : null;
+    const name = this._config.title || this._devName(a.friendly_name || "Fernseher");
+    const what = a.media_channel || a.media_title || a.app_name || a.source || "";
+    const sub = unav ? "nicht erreichbar" : on ? (a.source && a.source !== what ? `Quelle: ${a.source}` : "an") : "zum Einschalten ⏻ tippen";
+    // Lautstärke
+    const vol = Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) : null;
+    const muted = a.is_volume_muted === true;
+    const volRow = on && (feat & 4 || feat & 1024) ? `
+      <div class="tvrow">
+        <button class="rb" data-action="mute" aria-label="${muted ? "Ton an" : "Stumm"}">${hcIcon(muted ? "mute" : "volume")}</button>
+        ${feat & 4 && vol !== null ? `<div class="sl tvsl" data-slider="1" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuenow="${vol}" style="--p:${vol}%"><div class="slf"></div><span class="slt">${muted ? "stumm" : `${vol}`}</span></div>` : '<div style="flex:1"></div>'}
+        <button class="rb" data-action="voldown" aria-label="Leiser">−</button><button class="rb" data-action="volup" aria-label="Lauter">+</button>
+      </div>` : "";
+    // Quellen
+    const srcs = a.source_list || [];
+    const srcRow = on && srcs.length && feat & 2048 ? `<div class="lbl">Quelle</div><div class="chips">${srcs.slice(0, this._allSrc ? 99 : 8).map((s) => `<button class="chip ${s === a.source ? "sel" : ""}" data-action="src:${hcEsc(s)}">${hcEsc(s)}</button>`).join("")}${srcs.length > 8 ? `<button class="chip more" data-action="allsrc">${this._allSrc ? "weniger" : `+${srcs.length - 8}`}</button>` : ""}</div>` : "";
+    // Ambilight
+    const fx = (amb?.attributes.effect_list || []);
+    const ambRow = amb ? `
+      <div class="lbl">Ambilight ${this._map.hue && this._st("hue")?.state === "on" ? "<span>+ Hue</span>" : ""}</div>
+      <div class="ambi">
+        <button class="tgl ${ambOn ? "on" : ""}" data-action="ambi" role="switch" aria-checked="${ambOn}" aria-label="Ambilight" ${amb.state === "unavailable" ? "disabled" : ""} style="${rgb ? `--ac:rgb(${rgb.join(",")})` : ""}"><i></i></button>
+        <div class="chips">${fx.map((e) => `<button class="chip ${amb.attributes.effect === e && ambOn ? "sel" : ""}" data-action="fx:${hcEsc(e)}">${hcEsc(this._fx(e))}</button>`).join("")}
+          <button class="chip rainbow" data-action="ambicolor" aria-label="Farbe wählen"></button></div>
+      </div>` : "";
+    // Fernbedienung
+    const rem = this._map.remote && on ? `
+      <div class="lbl">Fernbedienung</div>
+      <div class="remote">
+        <div class="pad">
+          <button class="pk up" data-action="key:up" aria-label="Hoch">${hcIcon("left")}</button>
+          <button class="pk left" data-action="key:left" aria-label="Links">${hcIcon("left")}</button>
+          <button class="pk ok" data-action="key:ok">OK</button>
+          <button class="pk right" data-action="key:right" aria-label="Rechts">${hcIcon("right")}</button>
+          <button class="pk down" data-action="key:down" aria-label="Runter">${hcIcon("right")}</button>
+        </div>
+        <div class="rkeys">
+          <button class="rk" data-action="key:back">Zurück</button><button class="rk" data-action="key:home">Home</button>
+          <button class="rk" data-action="key:menu">Menü</button><button class="rk" data-action="key:tv">TV</button>
+          <button class="rk" data-action="key:chup">Sender +</button><button class="rk" data-action="key:chdown">Sender −</button>
+          <button class="rk" data-action="key:play">${hcIcon("play")}${hcIcon("pause")}</button><button class="rk" data-action="key:info">Info</button>
+        </div>
+      </div>` : "";
+    return `
+      ${this._heroTv(on, rgb, what, name, unav)}
+      <div class="main">
+        <div class="tvhead">
+          <div><div class="head">${hcEsc(on ? (what || "Fernseher an") : unav ? "Nicht erreichbar" : "Fernseher aus")}</div><div class="sub">${hcEsc(sub)}</div></div>
+          <button class="pwr ${on ? "on" : ""}" data-action="power" aria-label="${on ? "Ausschalten" : "Einschalten"}" ${unav || (!on && !(feat & 128)) ? "disabled" : ""}>${hcIcon("power")}</button>
+        </div>
+        ${volRow}${srcRow}${ambRow}${rem}
+      </div>`;
+  }
+
+  _heroTv(on, rgb, what, name, unav) {
+    const glow = rgb ? `rgb(${rgb.join(",")})` : null;
+    return `
+      <div class="hero tvh ${on ? "on" : "light"}">
+        <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(24 * 3600e3, unav)}</div>
+        <svg class="scene" viewBox="0 0 400 180" role="img" aria-label="Fernseher">
+          <defs>
+            <filter id="tvglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+            <linearGradient id="tvscr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${on ? "#2b5fb8" : "#1b1f27"}"/><stop offset="1" stop-color="${on ? "#7a3fb0" : "#0d1016"}"/></linearGradient>
+            <linearGradient id="tvref" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          </defs>
+          <rect class="wall" x="0" y="0" width="400" height="180"/>
+          ${glow ? `<rect x="78" y="16" width="244" height="140" rx="10" fill="${glow}" filter="url(#tvglow)" class="aglow"/>` : ""}
+          <rect x="88" y="22" width="224" height="128" rx="5" class="frame"/>
+          <rect x="92" y="26" width="216" height="120" rx="3" fill="url(#tvscr)"/>
+          ${on ? `<text x="200" y="${what ? 92 : 90}" class="scrtxt">${hcEsc(what || "")}</text>` : `<rect x="92" y="26" width="216" height="120" rx="3" fill="url(#tvref)"/>`}
+          <circle cx="200" cy="146" r="1.6" class="tvled ${on ? "on" : ""}"/>
+          <rect x="70" y="160" width="260" height="14" rx="4" class="board"/>
+          <rect x="180" y="150" width="40" height="10" rx="2" class="stand"/>
+        </svg>
+      </div>`;
+  }
+
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+  }
+
+  _action(a) {
+    const tv = this._map.tv, st = this._st("tv");
+    const on = st && !["off", "standby", "unavailable", "unknown"].includes(st.state);
+    if (a === "power") this._call("media_player", on ? "turn_off" : "turn_on", { entity_id: tv });
+    else if (a === "mute") this._call("media_player", "volume_mute", { entity_id: tv, is_volume_muted: !st.attributes.is_volume_muted });
+    else if (a === "volup") this._call("media_player", "volume_up", { entity_id: tv });
+    else if (a === "voldown") this._call("media_player", "volume_down", { entity_id: tv });
+    else if (a === "allsrc") { this._allSrc = !this._allSrc; this._last = ""; this._paint(); }
+    else if (a.startsWith("src:")) this._call("media_player", "select_source", { entity_id: tv, source: a.slice(4) });
+    else if (a === "ambi") this._call("light", "toggle", { entity_id: this._map.ambi });
+    else if (a === "ambicolor") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._map.ambi }, bubbles: true, composed: true }));
+    else if (a.startsWith("fx:")) this._call("light", "turn_on", { entity_id: this._map.ambi, effect: a.slice(3) });
+    else if (a.startsWith("key:")) this._call("remote", "send_command", { entity_id: this._map.remote, command: HC_TV_KEYS[a.slice(4)] || a.slice(4) });
+  }
+
+  // Lautstärke-Regler wie bei der Lichtkarte: ziehen oder tippen, beim Loslassen senden
+  setConfig(config) {
+    super.setConfig(config);
+    if (this._sliderInit) return;
+    this._sliderInit = true;
+    const sr = this.shadowRoot;
+    const pctAt = (el, x) => { const r = el.getBoundingClientRect(); return Math.min(100, Math.max(0, Math.round(((x - r.left) / r.width) * 100))); };
+    const show = (el, p) => { el.style.setProperty("--p", `${p}%`); const tx = el.querySelector(".slt"); if (tx) tx.textContent = `${p}`; };
+    sr.addEventListener("pointerdown", (ev) => {
+      const el = ev.composedPath().find((n) => n.dataset?.slider);
+      if (!el) return;
+      ev.preventDefault(); el.setPointerCapture?.(ev.pointerId);
+      this._drag = { el, p: pctAt(el, ev.clientX) }; el.classList.add("drag"); show(el, this._drag.p);
+    });
+    sr.addEventListener("pointermove", (ev) => { if (!this._drag) return; this._drag.p = pctAt(this._drag.el, ev.clientX); show(this._drag.el, this._drag.p); });
+    const end = () => {
+      if (!this._drag) return;
+      const p = this._drag.p; this._drag = null;
+      this._call("media_player", "volume_set", { entity_id: this._map.tv, volume_level: p / 100 });
+      this._last = ""; this._paint();
+    };
+    sr.addEventListener("pointerup", end); sr.addEventListener("pointercancel", end);
+  }
+  _paint() { if (!this._drag) super._paint(); }
+
+  _styles() {
+    return `
+      .hero.tvh { background: linear-gradient(180deg, #e4e7ec 0%, #eef0f3 100%); }
+      .hero.tvh.on { background: linear-gradient(180deg, #2a2f3a 0%, #1d2129 100%); }
+      .hero.tvh.on .hero__title { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+      .scene .wall { fill: transparent; }
+      .scene .aglow { opacity: .85; }
+      .scene .frame { fill: #0b0d12; }
+      .scene .scrtxt { fill: #fff; font-size: 17px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+      .scene .tvled { fill: #c0392b; } .scene .tvled.on { fill: #3ddc84; }
+      .scene .board { fill: #b89470; } .hero.tvh.on .scene .board { fill: #5a4636; }
+      .scene .stand { fill: #2b2f38; }
+      .tvhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .pwr { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--hc-tile); }
+      .pwr .ic { width: 26px; height: 26px; fill: var(--hc-fg2); }
+      .pwr.on { background: var(--hc-red); } .pwr.on .ic { fill: #fff; }
+      .pwr:not(.on):hover { background: color-mix(in srgb, var(--hc-green) 20%, transparent); } .pwr:not(.on):hover .ic { fill: var(--hc-green); }
+      .pwr:disabled { opacity: .4; cursor: default; }
+      .tvrow { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+      .rb { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--hc-tile); font-size: 22px; font-weight: 600; }
+      .rb .ic { width: 22px; height: 22px; } .rb:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .sl { position: relative; flex: 1; height: 40px; border-radius: 12px; background: var(--hc-tile); overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
+      .slf { position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--hc-blue) 45%, transparent), var(--hc-blue)); transition: width .2s; }
+      .sl.drag .slf { transition: none; }
+      .slt { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-weight: 700; font-size: 14px; pointer-events: none; }
+      .lbl { display: flex; align-items: center; gap: 8px; color: var(--hc-fg2); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin: 16px 0 8px; }
+      .lbl span { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--hc-green); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip { padding: 7px 12px; border-radius: 999px; background: var(--hc-tile); font-size: 13px; font-weight: 600; }
+      .chip:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .chip.sel { background: var(--hc-blue); color: #fff; } .chip.more { color: var(--hc-fg2); }
+      .chip.rainbow { width: 32px; padding: 0; height: 30px; background: conic-gradient(#ff5f57, #ffbd2e, #f5e663, #3ddc84, #2fb3c6, #4f8ef7, #b46ee0, #ff5f57); }
+      .ambi { display: flex; align-items: flex-start; gap: 12px; }
+      .tgl { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: var(--hc-track); transition: background .2s; }
+      .tgl i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+      .tgl.on { background: var(--ac, var(--hc-blue)); } .tgl.on i { transform: translateX(20px); } .tgl:disabled { opacity: .4; }
+      .remote { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+      .pad { position: relative; width: 150px; height: 150px; border-radius: 50%; background: var(--hc-tile); flex: none; }
+      .pk { position: absolute; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; }
+      .pk .ic { width: 26px; height: 26px; } .pk:hover { background: color-mix(in srgb, var(--hc-blue) 18%, transparent); }
+      .pk.up { left: 52px; top: 4px; } .pk.up .ic { transform: rotate(90deg); }
+      .pk.down { left: 52px; bottom: 4px; } .pk.down .ic { transform: rotate(90deg); }
+      .pk.left { left: 4px; top: 52px; } .pk.right { right: 4px; top: 52px; }
+      .pk.ok { left: 45px; top: 45px; width: 60px; height: 60px; background: var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 1px 4px rgba(0,0,0,.15); font-weight: 800; }
+      .pk.ok:hover { background: var(--hc-blue); color: #fff; }
+      .rkeys { flex: 1; min-width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .rk { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 9px 6px; border-radius: 10px; background: var(--hc-tile); font-size: 13px; font-weight: 600; }
+      .rk .ic { width: 16px; height: 16px; } .rk:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .rk:active, .pk:active, .rb:active { transform: scale(.95); }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -3830,6 +4057,9 @@ class HcLightEditor extends HcSimpleEditor {
     });
   }
 }
+class HcTvEditor extends HcSimpleEditor {
+  static hint = "Findet den Fernseher der Integration „Philips TV“ samt Ambilight und Fernbedienung selbst. Im YAML-Editor: entity: media_player.…, ambilight: light.…, remote: remote.…";
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -3846,6 +4076,8 @@ hcDefine("hc-home-card", HcHomeCard);
 hcDefine("hc-camera-card", HcCameraCard);
 hcDefine("hc-vacuum-card", HcVacuumCard);
 hcDefine("hc-light-card", HcLightCard);
+hcDefine("hc-tv-card", HcTvCard);
+hcDefine("hc-tv-card-editor", HcTvEditor);
 hcDefine("hc-light-card-editor", HcLightEditor);
 hcDefine("hc-vacuum-card-editor", HcVacEditor);
 hcDefine("hc-home-card-editor", HcHomeEditor);
@@ -3861,6 +4093,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-tv-card", name: "Fernseher (ha-cards)", description: "Philips TV: An/Aus, Lautstärke, Quelle, Ambilight mit Modi und Farbe, Fernbedienung mit Steuerkreuz." },
   { type: "hc-light-card", name: "Licht (ha-cards)", description: "Kompakte Lichtkarte für Hue-Räume: Ein/Aus, Helligkeit zum Ziehen, Weißtöne, Farbe, Hue-Szenen und einzelne Lampen." },
   { type: "hc-vacuum-card", name: "Saugroboter (ha-cards)", description: "Saugroboter mit Animation, Akku, Start/Pause/Station, Saugkraft, Reinigungsart, Grundriss mit Räumen zum Antippen und Verschleißteilen." },
   { type: "hc-camera-card", name: "Kameras (ha-cards)", description: "Eufy-Kameras im Raster: letzter Schnappschuss, Bewegung/Person, Akku, WLAN, Alarmmodus, Livebild per Tipp." },
