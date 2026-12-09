@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.13.4";
+const HC_VERSION = "0.14.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -4151,6 +4151,35 @@ function hcAppTile(name) {
   let h = 0; for (const ch of n) h = (h * 31 + ch.codePointAt(0)) % 360;
   return `<div class="art app" style="--h:${h}"><span>${hcEsc(ini)}</span></div>`;
 }
+// Originale App-Symbole aus dem App Store (Suche nach dem App-Namen), im Browser zwischengespeichert.
+// Nur eindeutige Treffer (Name kommt im App-Store-Namen vor); sonst bleibt die Buchstaben-Kachel.
+const HC_ATV_ICON_ALIAS = { TV: "Apple TV", Musik: "Apple Music" };
+const hcAppIconMem = {};
+function hcAppIcon(name, onLoad) {
+  const n = String(name || "").trim();
+  if (!n) return "";
+  if (n in hcAppIconMem) return hcAppIconMem[n] || "";
+  const key = `hc-appicon:${n}`;
+  try {
+    const c = JSON.parse(localStorage.getItem(key) || "null");
+    if (c && (c.u || Date.now() - c.ts < 7 * 864e5)) return (hcAppIconMem[n] = c.u);
+  } catch (e) { /* egal */ }
+  hcAppIconMem[n] = null; // lädt
+  const term = HC_ATV_ICON_ALIAS[n] || n;
+  const norm = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=software&country=de&limit=8`)
+    .then((r) => r.json())
+    .then((j) => {
+      const t = norm(term);
+      const hit = (j.results || []).find((x) => ` ${norm(x.trackName)} `.includes(` ${t} `));
+      const u = hit ? String(hit.artworkUrl512 || hit.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/256x256bb.") : "";
+      hcAppIconMem[n] = u;
+      try { localStorage.setItem(key, JSON.stringify({ u, ts: Date.now() })); } catch (e) { /* egal */ }
+      if (u) onLoad?.();
+    })
+    .catch(() => { hcAppIconMem[n] = ""; });
+  return "";
+}
 const HC_ATV_APPS = ["Netflix", "Prime Video", "YouTube", "ARD Mediathek", "ZDF", "Das Erste", "Tagesschau", "Spotify", "Musik", "TV"];
 class HcAppleTvCard extends HcMediaBase {
   static getStubConfig(hass) {
@@ -4188,8 +4217,12 @@ class HcAppleTvCard extends HcMediaBase {
     const posNow = Number.isFinite(pos) ? pos + (playing && a.media_position_updated_at ? (Date.now() - Date.parse(a.media_position_updated_at)) / 1000 : 0) : null;
     const pct = on && Number.isFinite(dur) && dur > 0 && posNow !== null ? Math.min(100, (posNow / dur) * 100) : null;
     const t = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:` : "") + `${String(Math.floor((s % 3600) / 60)).padStart(s >= 3600 ? 2 : 1, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-    const apps = (this._config.apps || HC_ATV_APPS).filter((x) => (a.source_list || []).includes(x));
-    const all = (a.source_list || []).filter((x) => !apps.includes(x) && !/^(tvStorageInfo|Developer|TestFlight)$/.test(x));
+    const hide = new Set((this._config.hide_apps || []).map((x) => String(x).trim().toLowerCase()));
+    const shown = (a.source_list || []).filter((x) => !hide.has(String(x).trim().toLowerCase()));
+    const apps = (this._config.apps || HC_ATV_APPS).filter((x) => shown.includes(x));
+    const all = shown.filter((x) => !apps.includes(x) && !/^(tvStorageInfo|Developer|TestFlight)$/.test(x));
+    const icons = this._config.app_icons || {};
+    const icon = !on || !appName || this._config.app_icons === false ? "" : icons[appName] ?? hcAppIcon(appName, () => { this._last = ""; this._paint(); });
     if (pct !== null && playing && !this._tick) this._tick = setInterval(() => { this._last = ""; this._paint(); }, 1000);
     if ((pct === null || !playing) && this._tick) { clearInterval(this._tick); this._tick = null; }
     return `
@@ -4197,7 +4230,7 @@ class HcAppleTvCard extends HcMediaBase {
         ${pic ? '<div class="artbg"></div>' : ""}
         <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(24 * 3600e3, unav)}</div>
         <div class="np">
-          ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : on && appName ? hcAppTile(appName) : `<div class="art ph">${hcIcon("tv")}</div>`}
+          ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : on && appName ? (icon ? `<img class="art icon" src="${hcEsc(icon)}" alt="">` : hcAppTile(appName)) : `<div class="art ph">${hcIcon("tv")}</div>`}
           <div class="npt">
             <div class="npa">${hcEsc(on ? (ov ? "Apple TV" : appName || "Apple TV") : unav ? "nicht erreichbar" : "Standby")}</div>
             <div class="npn">${hcEsc(on ? title : "Apple TV schläft")}</div>
@@ -4270,6 +4303,7 @@ class HcAppleTvCard extends HcMediaBase {
       .np { position: relative; display: flex; gap: 16px; align-items: center; padding: 58px 18px 0; }
       .art { flex: none; width: 112px; height: 112px; border-radius: 12px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.35); background: #2a2f3a; }
       .art.ph { display: grid; place-items: center; } .art.ph .ic { width: 44px; height: 44px; fill: #6b7587; }
+      .art.icon { border-radius: 24px; background: #fff; }
       .art.app { display: grid; place-items: center; background: linear-gradient(145deg, hsl(var(--h) 55% 48%), hsl(calc(var(--h) + 30) 60% 32%)); }
       .art.app span { color: #fff; font-size: 40px; font-weight: 800; letter-spacing: -1px; text-shadow: 0 2px 6px rgba(0,0,0,.25); }
       .hero.atv.light .art.ph { background: #d8dde4; } .hero.atv.light .art.ph .ic { fill: #9aa4b2; }

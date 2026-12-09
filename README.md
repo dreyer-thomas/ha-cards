@@ -202,9 +202,12 @@ type: custom:hc-appletv-card
 
 ![](screenshots/appletv.png)
 
-- Was gerade läuft: Cover (unscharf als Hintergrund), App, Titel, Serie/Interpret, Fortschritt mit Zeit; ohne Cover eine farbige Kachel mit den Anfangsbuchstaben der App
+- Was gerade läuft: Cover (unscharf als Hintergrund), App, Titel, Serie/Interpret, Fortschritt mit Zeit; ohne Cover das App-Symbol aus dem App Store (sonst eine Kachel mit den Anfangsbuchstaben)
 - Zurück / Abspielen-Pause / Weiter, Lautstärke, Aufwecken/Ruhezustand
 - Apps mit einem Tipp starten (Schnellwahl über `apps: [Netflix, ZDF, …]`, „+n“ zeigt alle)
+- Apps ausblenden: `hide_apps: [Spotify, Arcade, …]`
+- App-Symbole: werden im Browser per App-Store-Suche nach dem App-Namen geladen und zwischengespeichert; nur eindeutige Treffer.
+  Eigene Symbole: `app_icons: { Das Erste: /local/icons/daserste.png }`, abschalten mit `app_icons: false`
 - Fernbedienung: Steuerkreuz, Zurück, Home, Menü, Wiedergabe, ±10 s
 
 Mit tvOS 26 meldet das Apple TV die laufende App oft nicht zurück an Home Assistant. Die Karte merkt sich deshalb die zuletzt über sie gestartete App (je Gerät im Browser) und zeigt diese an, bis Home Assistant eine andere App meldet, das Apple TV schlafen geht oder 12 Stunden vergangen sind.
