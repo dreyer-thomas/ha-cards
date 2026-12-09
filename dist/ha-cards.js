@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.9.2";
+const HC_VERSION = "0.9.3";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2483,17 +2483,49 @@ class HcCameraCard extends HcBaseCard {
   }
 
   // letztes Ereignis einer Kamera: Person vor Bewegung, aktiv vor vergangen
+  // letztes Ereignis einer Kamera: aktiv vor vergangen; sonst das jüngste aus Verlauf (7 Tage), beobachteten Meldungen und Ereignisbild
   _event(i) {
-    const p = this._st(`c${i}_person`), m = this._st(`c${i}_motion`);
-    const ev = [];
-    if (p && !["unavailable", "unknown"].includes(p.state)) ev.push({ kind: "person", on: p.state === "on", t: Date.parse(p.last_changed) });
-    if (m && !["unavailable", "unknown"].includes(m.state)) ev.push({ kind: "motion", on: m.state === "on", t: Date.parse(m.last_changed) });
-    const active = ev.find((e) => e.on && e.kind === "person") || ev.find((e) => e.on);
-    if (active) return active;
+    const info = (key) => {
+      const id = this._map[`c${i}_${key}`], st = id && this._hass.states[id];
+      if (!st || ["unavailable", "unknown"].includes(st.state)) return null;
+      if (st.state === "on") {
+        const t = Date.parse(st.last_changed);
+        this._seenOn = { ...(this._seenOn || {}), [id]: t };
+        return { on: true, t };
+      }
+      const t = Math.max(this._evHist?.[id] || 0, this._seenOn?.[id] || 0);
+      return t ? { on: false, t } : null;
+    };
+    const p = info("person"), m = info("motion");
+    if (p?.on) return { kind: "person", ...p };
+    if (m?.on) return { kind: "motion", ...m };
     const img = this._st(`c${i}_image`);
     const ti = img ? Date.parse(img.state) : NaN;
-    if (Number.isFinite(ti)) return { kind: "image", on: false, t: ti };
-    return null;
+    const ev = [];
+    if (p) ev.push({ kind: "person", ...p });
+    if (m) ev.push({ kind: "motion", ...m });
+    if (Number.isFinite(ti)) ev.push({ kind: "image", on: false, t: ti });
+    if (!ev.length) return null;
+    ev.sort((a, b) => b.t - a.t);
+    // Person und Bewegung kommen fast gleichzeitig: dann die Person nennen
+    const pe = ev.find((e) => e.kind === "person");
+    return pe && ev[0].t - pe.t < 60000 ? pe : ev[0];
+  }
+
+  // Zeitpunkte der letzten Bewegung/Person aus dem Verlauf holen (übersteht Neustarts), alle 10 min
+  _loadEvents() {
+    if (this._evLoading || (this._evAt && Date.now() - this._evAt < 600000)) return;
+    const ids = (this._cams || []).flatMap((c) => [this._map[`c${c.i}_person`], this._map[`c${c.i}_motion`]]).filter(Boolean);
+    if (!ids.length) return;
+    this._evLoading = true;
+    this._hass.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 7 * 86400e3).toISOString(),
+      entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }).then((res) => {
+      const out = {};
+      for (const [id, rows] of Object.entries(res || {})) {
+        for (const r of rows) if (r.s === "on") out[id] = Math.max(out[id] || 0, (r.lc ?? r.lu) * 1000);
+      }
+      this._evHist = out; this._evAt = Date.now(); this._evLoading = false; this._last = ""; this._paint();
+    }).catch(() => { this._evLoading = false; this._evAt = Date.now(); });
   }
 
   // Kacheln sind <div role="button">, damit die Stopp-Taste darin ein eigenes Ziel ist
@@ -2605,6 +2637,7 @@ class HcCameraCard extends HcBaseCard {
   _render() {
     const cams = this._cams || [];
     if (cams.some((c) => this._streaming(c.i)) && !this._tick) this._tick = setInterval(() => this._tickLive(), 2000);
+    this._loadEvents();
     if (!this._snapTimer && this._snapBase()) { this._snapTimer = setInterval(() => this._checkSnaps(), 120000); setTimeout(() => this._checkSnaps(), 0); }
     const alarm = this._st("alarm");
     const aState = alarm?.state;
