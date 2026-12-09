@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.13.0";
+const HC_VERSION = "0.13.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -3734,6 +3734,28 @@ class HcTvCard extends HcBaseCard {
     this._map = map;
   }
 
+  _ambiGroups(list) {
+    const L = {
+      STANDARD: "Standard", NATURAL: "Natürlich", VIVID: "Lebhaft", GAME: "Spiel", COMFORT: "Komfort", SPORTS: "Sport", CINEMA: "Kino", RELAX: "Entspannt", IMMERSIVE: "Intensiv",
+      ENERGY_ADAPTIVE_BRIGHTNESS: "Helligkeit", ENERGY_ADAPTIVE_COLORS: "Farben", VU_METER: "VU-Meter", SPECTRUM_ANALYZER: "Spektrum",
+      KNIGHT_RIDER_CLOCKWISE: "Lauflicht", KNIGHT_RIDER_ALTERNATING: "Pendel", RANDOM_PIXEL_FLASH: "Blitze", STROBE: "Stroboskop", PARTY: "Party", MODE_RANDOM: "Zufall",
+      HOT_LAVA: "Lava", DEEP_WATER: "Tiefsee", FRESH_NATURE: "Natur", PTA_LOUNGE: "Lounge", ISF_BLUE: "ISF-Blau", AUTOMATIC_HUE: "Hue automatisch", MANUAL_HUE: "Hue manuell",
+    };
+    const out = {};
+    const seen = new Set();
+    for (const e of list) {
+      const m = /^FOLLOW_(VIDEO|AUDIO|COLOR): ([A-Z_]+)(: Expert)?$/i.exec(e);
+      if (!m) continue;
+      const g = { VIDEO: "video", AUDIO: "audio", COLOR: "color" }[m[1].toUpperCase()];
+      const key = `${g}:${m[2]}`;
+      if (m[3] && list.includes(e.replace(/: Expert$/i, ""))) continue; // Expert-Doppel überspringen
+      if (seen.has(key)) continue;
+      seen.add(key);
+      (out[g] = out[g] || []).push({ e, label: L[m[2]] || m[2].replace(/_/g, " ").toLowerCase() });
+    }
+    return ["video", "audio", "color"].filter((g) => out[g]).reduce((o, g) => ({ ...o, [g]: out[g] }), {});
+  }
+
   _fx(e) { const k = String(e).replace(/^FOLLOW_COLOR: /, ""); return HC_AMBI_FX[k] || HC_AMBI_FX[e] || k.replace(/_/g, " ").toLowerCase(); }
 
   _render() {
@@ -3742,7 +3764,7 @@ class HcTvCard extends HcBaseCard {
     const unav = !tv || tv.state === "unavailable";
     const feat = a.supported_features || 0;
     const amb = this._st("ambi"), ambOn = amb?.state === "on";
-    const rgb = ambOn && Array.isArray(amb.attributes.rgb_color) ? amb.attributes.rgb_color : null;
+    const rgb = ambOn ? (Array.isArray(amb.attributes.rgb_color) ? amb.attributes.rgb_color : [120, 140, 255]) : null;
     const name = this._config.title || this._devName(a.friendly_name || "Fernseher");
     const what = a.media_channel || a.media_title || a.app_name || a.source || "";
     const sub = unav ? "nicht erreichbar" : on ? (a.source && a.source !== what ? `Quelle: ${a.source}` : "an") : "zum Einschalten ⏻ tippen";
@@ -3759,13 +3781,21 @@ class HcTvCard extends HcBaseCard {
     const srcs = a.source_list || [];
     const srcRow = on && srcs.length && feat & 2048 ? `<div class="lbl">Quelle</div><div class="chips">${srcs.slice(0, this._allSrc ? 99 : 8).map((s) => `<button class="chip ${s === a.source ? "sel" : ""}" data-action="src:${hcEsc(s)}">${hcEsc(s)}</button>`).join("")}${srcs.length > 8 ? `<button class="chip more" data-action="allsrc">${this._allSrc ? "weniger" : `+${srcs.length - 8}`}</button>` : ""}</div>` : "";
     // Ambilight
-    const fx = (amb?.attributes.effect_list || []);
+    // Ambilight: Modi nach Art gruppiert (Video / Musik / Farbe), ohne die doppelten „Expert“-Varianten
+    const groups = this._ambiGroups(amb?.attributes.effect_list || []);
+    const curEff = amb?.attributes.effect;
+    const curGroup = Object.keys(groups).find((g) => groups[g].some((x) => x.e === curEff));
+    const tab = this._ambiTab && groups[this._ambiTab] ? this._ambiTab : (curGroup || Object.keys(groups)[0]);
+    const GL = { video: "Video", audio: "Musik", color: "Farbe" };
     const ambRow = amb ? `
       <div class="lbl">Ambilight ${this._map.hue && this._st("hue")?.state === "on" ? "<span>+ Hue</span>" : ""}</div>
       <div class="ambi">
         <button class="tgl ${ambOn ? "on" : ""}" data-action="ambi" role="switch" aria-checked="${ambOn}" aria-label="Ambilight" ${amb.state === "unavailable" ? "disabled" : ""} style="${rgb ? `--ac:rgb(${rgb.join(",")})` : ""}"><i></i></button>
-        <div class="chips">${fx.map((e) => `<button class="chip ${amb.attributes.effect === e && ambOn ? "sel" : ""}" data-action="fx:${hcEsc(e)}">${hcEsc(this._fx(e))}</button>`).join("")}
-          <button class="chip rainbow" data-action="ambicolor" aria-label="Farbe wählen"></button></div>
+        <div class="ambw">
+          ${Object.keys(groups).length ? `<div class="seg">${Object.keys(groups).map((g) => `<button class="${g === tab ? "sel" : ""}" data-action="atab:${g}">${GL[g]}${ambOn && g === curGroup ? " •" : ""}</button>`).join("")}</div>` : ""}
+          <div class="chips">${(groups[tab] || []).map((x) => `<button class="chip ${x.e === curEff && ambOn ? "sel" : ""}" data-action="fx:${hcEsc(x.e)}">${hcEsc(x.label)}</button>`).join("")}
+            ${tab === "color" || !Object.keys(groups).length ? '<button class="chip rainbow" data-action="ambicolor" aria-label="Farbe wählen"></button>' : ""}</div>
+        </div>
       </div>` : "";
     // Fernbedienung
     const rem = this._map.remote && on ? `
@@ -3835,6 +3865,7 @@ class HcTvCard extends HcBaseCard {
     else if (a === "allsrc") { this._allSrc = !this._allSrc; this._last = ""; this._paint(); }
     else if (a.startsWith("src:")) this._call("media_player", "select_source", { entity_id: tv, source: a.slice(4) });
     else if (a === "ambi") this._call("light", "toggle", { entity_id: this._map.ambi });
+    else if (a.startsWith("atab:")) { this._ambiTab = a.slice(5); this._last = ""; this._paint(); }
     else if (a === "ambicolor") this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._map.ambi }, bubbles: true, composed: true }));
     else if (a.startsWith("fx:")) this._call("light", "turn_on", { entity_id: this._map.ambi, effect: a.slice(3) });
     else if (a.startsWith("key:")) this._call("remote", "send_command", { entity_id: this._map.remote, command: HC_TV_KEYS[a.slice(4)] || a.slice(4) });
@@ -3898,6 +3929,10 @@ class HcTvCard extends HcBaseCard {
       .chip.sel { background: var(--hc-blue); color: #fff; } .chip.more { color: var(--hc-fg2); }
       .chip.rainbow { width: 32px; padding: 0; height: 30px; background: conic-gradient(#ff5f57, #ffbd2e, #f5e663, #3ddc84, #2fb3c6, #4f8ef7, #b46ee0, #ff5f57); }
       .ambi { display: flex; align-items: flex-start; gap: 12px; }
+      .ambw { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+      .seg { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--hc-tile); }
+      .seg button { flex: 1; padding: 7px 4px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--hc-fg2); }
+      .seg button.sel { background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--hc-blue); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
       .tgl { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: var(--hc-track); transition: background .2s; }
       .tgl i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
       .tgl.on { background: var(--ac, var(--hc-blue)); } .tgl.on i { transform: translateX(20px); } .tgl:disabled { opacity: .4; }
