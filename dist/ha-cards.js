@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.5";
+const HC_VERSION = "0.11.6";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2767,6 +2767,20 @@ class HcCameraCard extends HcBaseCard {
     const openHa = () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: camId }, bubbles: true, composed: true }));
     const start = this._map[`c${i}_start`];
     const run = (g) => {
+      // Die HomeBase kann nur einen Livestream gleichzeitig: andere Kameras erst stoppen und warten, bis sie frei sind
+      const busy = (this._cams || []).map((c) => c.i).filter((j) => j !== i && (this._hass.states[this._map[`c${j}`]]?.state === "streaming" || /streaming|preparing/i.test(this._st(`c${j}_stream`)?.state || "")));
+      if (busy.length && !this._switching) {
+        this._switching = true;
+        busy.forEach((j) => this._stop(j, true));
+        const t0 = Date.now();
+        const free = () => {
+          const still = busy.some((j) => this._hass.states[this._map[`c${j}`]]?.state === "streaming" || /streaming|preparing/i.test(this._st(`c${j}_stream`)?.state || ""));
+          if (!still || Date.now() - t0 > 8000) { this._switching = false; setTimeout(() => run(g), 800); return; }
+          setTimeout(free, 300);
+        };
+        free();
+        return;
+      }
       const useG = g && this._streamName(i);
       if (useG) this._openPlayer(i, g);
       const ready = () => {
@@ -2846,10 +2860,10 @@ class HcCameraCard extends HcBaseCard {
       .then(() => setTimeout(() => this._checkSnaps(), 1500)).catch(() => {});
   }
 
-  _stop(i) {
+  _stop(i, quick = false) {
     const stop = this._map[`c${i}_stop`];
     clearTimeout(this._stopTimers?.[i]);
-    const saving = this._saveSnap(i);
+    const saving = quick ? Promise.resolve() : this._saveSnap(i);
     this._stopped = { ...(this._stopped || {}), [i]: Date.now() };
     this._last = ""; this._paint();
     if (!stop) return;
