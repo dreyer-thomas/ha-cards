@@ -6,6 +6,7 @@
  *   custom:hc-dishwasher-card        Geschirrspüler (Integration home_connect)
  *   custom:hc-wallbox-card           Tesla Wall Connector (Integration tesla_wall_connector)
  *   custom:hc-printer-card           Drucker (Integration ipp)
+ *   custom:hc-vacuum-card            Saugroboter (eufy_clean_local, robovac_mqtt u. a.)
  *
  * Beide Karten finden ihre Entitäten selbst; die minimale Konfiguration ist nur der Typ.
  * Gestaltung angelehnt an die Karten von BavarianData (Chris Krammer, MIT),
@@ -13,7 +14,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.7.5";
+const HC_VERSION = "0.8.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -58,6 +59,10 @@ const HC_ICONS = {
   home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
   shieldoff: "M1,4.27L2.28,3L21,21.72L19.73,23L17.08,20.35C15.65,21.5 13.9,22.43 12,23C6.84,21.74 3,16.55 3,11V5.27L1,4.27M12,1L21,5V11C21,13.13 20.43,15.18 19.46,16.97L5.84,3.35L12,1Z",
   router: "M20.2,5.9L21,5.1C19.6,3.7 17.8,3 16,3C14.2,3 12.4,3.7 11,5.1L11.8,5.9C13,4.8 14.5,4.2 16,4.2C17.5,4.2 19,4.8 20.2,5.9M19.3,6.7C18.4,5.8 17.2,5.3 16,5.3C14.8,5.3 13.6,5.8 12.7,6.7L13.5,7.5C14.2,6.8 15.1,6.5 16,6.5C16.9,6.5 17.8,6.8 18.5,7.5L19.3,6.7M19,13H17V9H15V13H5A2,2 0 0,0 3,15V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V15A2,2 0 0,0 19,13M8,18H6V16H8V18M11.5,18H9.5V16H11.5V18M15,18H13V16H15V18Z",
+  pause: "M14,19H18V5H14M6,19H10V5H6V19Z",
+  bell: "M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21",
+  map: "M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z",
+  dock: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z",
 };
 
 const hcIcon = (name, cls = "") =>
@@ -2685,6 +2690,387 @@ class HcCameraCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// Saugroboter (Integrationen eufy_clean_local, robovac_mqtt und andere vacuum.-Geräte)
+// ---------------------------------------------------------------------------
+const HC_VAC_ROLES = {
+  battery: /^sensor\..*_battery(_level)?$/, status: /^sensor\..*_(task_)?status$/, error: /^sensor\..*_error(_message)?$/,
+  warning: /^sensor\..*_warning$/, area: /^sensor\..*_cleaning_area$/, time: /^sensor\..*_cleaning_time$/,
+  total_count: /^sensor\..*_total_cleanings$/, total_area: /^sensor\..*_total_cleaning_area$/, total_time: /^sensor\..*_total_cleaning_time$/,
+  filter: /^sensor\..*_filter_remaining$/, side_brush: /^sensor\..*_side_brush_remaining$/, rolling_brush: /^sensor\..*_rolling_brush_remaining$/,
+  dust_bag: /^sensor\..*_dust_bag_remaining$/, mop: /^sensor\..*_mop(_pad)?_remaining$/, charging: /^binary_sensor\..*_charging$/,
+  map: /^image\..*_map$/, live_map: /^camera\..*_map$/, clean_type: /^select\..*_cleaning_type$/, find: /^switch\..*_find_robot$/,
+  empty: /^button\..*_empty_dust$/,
+};
+const HC_VAC_PARTS = [["filter", "Filter"], ["side_brush", "Seitenbürste"], ["rolling_brush", "Hauptbürste"], ["dust_bag", "Staubbeutel"], ["mop", "Wischpad"]];
+const HC_FAN = { no_suction: "Aus", quiet: "Leise", eco: "Eco", low: "Leise", standard: "Standard", normal: "Standard", medium: "Mittel", turbo: "Turbo", boost_iq: "BoostIQ", boostiq: "BoostIQ", high: "Hoch", max: "Max" };
+const HC_FAN_ORDER = ["no_suction", "quiet", "low", "eco", "standard", "normal", "medium", "boost_iq", "boostiq", "turbo", "high", "max"];
+const HC_CLEAN_TYPES = { vacuum: "Saugen", mop: "Wischen", "vacuum and mop": "Beides", "vacuum then mop": "Erst saugen" };
+const HC_ROOM_COLORS = ["#4f8ef7", "#f29d38", "#3bb273", "#b46ee0", "#ec6a66", "#2fb3c6", "#8c7df2", "#d4a72c"];
+const HC_VAC_STATES = { docked: "In der Station", cleaning: "Saugt", returning: "Fährt zur Station", paused: "Pausiert", idle: "Bereit", error: "Störung", unavailable: "Nicht erreichbar" };
+const hcSlug = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const hcNoError = (s) => !s || /^(none|no error|no warning|ok|0|unknown|unavailable|kein.*)$/i.test(String(s).trim());
+
+class HcVacuumCard extends HcBaseCard {
+  static getStubConfig(hass) {
+    const id = hass && Object.keys(hass.states).find((e) => e.startsWith("vacuum."));
+    return id ? { entity: id } : {};
+  }
+  static getConfigElement() { return document.createElement("hc-vacuum-card-editor"); }
+  _emptyText() { return "Kein Saugroboter gefunden. Im YAML-Editor entity: vacuum.… angeben."; }
+  getCardSize() { return 10; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const vac = c.entity || Object.keys(hass.states).find((id) => id.startsWith("vacuum."));
+    if (!vac || !hass.states[vac]) return;
+    const reg = hass.entities?.[vac];
+    const own = reg?.device_id ? Object.values(hass.entities).filter((e) => e.device_id === reg.device_id && !e.hidden && !e.disabled_by) : [];
+    const map = { vac };
+    for (const [role, re] of Object.entries(HC_VAC_ROLES)) {
+      const hit = own.find((e) => re.test(e.entity_id));
+      if (hit) map[role] = hit.entity_id;
+    }
+    if (!map.battery) {
+      const b = own.find((e) => e.entity_id.startsWith("sensor.") && hass.states[e.entity_id]?.attributes.device_class === "battery");
+      if (b) map.battery = b.entity_id;
+    }
+    for (const k of ["map", "live_map"]) if (c[k]) map[k] = c[k];
+    // Raumtasten (button.…_clean_<raum>) den Räumen des Roboters zuordnen: erst über den Namen, Rest über die Reihenfolge
+    const rooms = (hass.states[vac].attributes.rooms || []).map((r) => (typeof r === "string" ? { name: r } : r)).filter((r) => r.name);
+    const btns = own.filter((e) => /^button\..*_clean_/.test(e.entity_id) && !/_clean_(spot|all|home)$/.test(e.entity_id)).map((e) => e.entity_id);
+    const cfgRooms = c.rooms || {};
+    const used = new Set();
+    rooms.forEach((r) => {
+      const want = cfgRooms[r.name];
+      const hit = want || btns.find((b) => !used.has(b) && b.endsWith(`_clean_${hcSlug(r.name)}`));
+      if (hit) { r.button = hit; used.add(hit); }
+    });
+    const restR = rooms.filter((r) => !r.button), restB = btns.filter((b) => !used.has(b));
+    if (restR.length === 1 && restB.length === 1) restR[0].button = restB[0];
+    this._rooms = rooms.filter((r) => r.button || r.id !== undefined);
+    this._deviceId = reg?.device_id;
+    this._map = map;
+    this._loadAspect();
+  }
+
+  // Seitenverhältnis des Kartenbilds, damit die Raumumrisse (0…1) nicht verzerrt werden
+  _loadAspect() {
+    const st = this._st("map");
+    const src = st?.attributes.entity_picture;
+    if (!src || this._aspectSrc === src.split("?")[0]) return;
+    this._aspectSrc = src.split("?")[0];
+    const img = new Image();
+    img.onload = () => { if (img.naturalWidth) { this._aspect = img.naturalHeight / img.naturalWidth; this._last = ""; this._paint(); } };
+    img.src = src;
+  }
+
+  _shapes() {
+    const shapes = this._st("map")?.attributes.room_shapes;
+    return Array.isArray(shapes) ? shapes.filter((s) => Array.isArray(s.points) && s.points.length > 2) : [];
+  }
+
+  _vstate() {
+    const st = this._st("vac");
+    if (!st || st.state === "unavailable") return "unavailable";
+    if (!hcNoError(this._st("error")?.state) && st.state !== "docked") return "error";
+    return st.state;
+  }
+
+  _fmtMin(m) {
+    if (m === null || !Number.isFinite(m)) return "–";
+    if (m < 60) return `${Math.round(m)} min`;
+    return `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}`;
+  }
+
+  _render() {
+    const vac = this._st("vac");
+    const a = vac?.attributes || {};
+    const state = this._vstate();
+    const feat = a.supported_features || 0;
+    const battery = this._num("battery") ?? (Number.isFinite(a.battery_level) ? a.battery_level : null);
+    const charging = this._on("charging") === true || /charg/i.test(this._st("status")?.state || a.status || "") ;
+    const err = this._st("error")?.state, warn = this._st("warning")?.state;
+    const area = this._num("area") ?? (Number.isFinite(a.cleaning_area) ? a.cleaning_area : null);
+    const time = this._num("time") ?? (Number.isFinite(a.cleaning_time) ? a.cleaning_time / (a.cleaning_time > 600 ? 60 : 1) : null);
+    const since = vac ? Date.parse(vac.last_changed) : NaN;
+    const busy = state === "cleaning" || state === "returning";
+    const active = this._roomRun && Date.now() - this._roomRun.t < 4 * 3600e3 && busy ? this._roomRun.name : null;
+    // Kopfzeile
+    let head = HC_VAC_STATES[state] || state;
+    if (state === "cleaning" && active) head = `Saugt ${active}`;
+    let sub = "";
+    if (state === "docked") sub = charging && battery !== null && battery < 100 ? "lädt" : battery === 100 ? "voll geladen" : "";
+    else if (state === "cleaning") sub = Number.isFinite(since) ? `seit ${this._clock(since)} Uhr` : "";
+    else if (state === "error") sub = hcNoError(err) ? "" : err;
+    else if (state === "paused" || state === "idle") sub = Number.isFinite(since) ? `seit ${this._clock(since)} Uhr` : "";
+    if (a.fan_speed && state !== "error") sub += `${sub ? " · " : ""}Saugkraft ${this._fanLabel(a.fan_speed)}`;
+    // Bedienung
+    const can = (bit) => (feat & bit) !== 0;
+    const ctl = [];
+    if (state === "cleaning") ctl.push(can(4) ? ["pause", "pause", "Pause", "main"] : ["stop", "stop", "Stopp", "main"]);
+    else ctl.push(["start", "play", state === "paused" ? "Weiter" : "Saugen", "main"]);
+    if (state === "cleaning" || state === "paused" || state === "returning") { if (can(8)) ctl.push(["stop", "stop", "Stopp", ""]); }
+    if (can(16)) ctl.push(["home", "dock", "Station", state === "returning" || state === "docked" ? "dim" : ""]);
+    if (this._map.find || can(512)) ctl.push(["locate", "bell", "Finden", ""]);
+    if (this._map.empty) ctl.push(["empty", "trash", "Entleeren", state === "docked" ? "" : "dim"]);
+    const controls = ctl.map(([act, ic, label, cls]) => `<button class="vbtn ${cls}" data-action="${act}" ${cls === "dim" ? "disabled" : ""}><span class="vic">${hcIcon(ic)}</span><span>${label}</span></button>`).join("");
+    // Saugkraft & Reinigungsart
+    const fans = [...(a.fan_speed_list || [])].filter((f) => hcSlug(f) !== "no_suction" || f === a.fan_speed).sort((x, y) => this._fanIdx(x) - this._fanIdx(y));
+    const fanRow = fans.length && can(32) ? `<div class="seg" role="group" aria-label="Saugkraft">${fans.map((f) => `<button class="${f === a.fan_speed ? "sel" : ""}" data-action="fan:${hcEsc(f)}" aria-pressed="${f === a.fan_speed}">${hcEsc(this._fanLabel(f))}</button>`).join("")}</div>` : "";
+    const ct = this._st("clean_type");
+    const typeRow = ct && (ct.attributes.options || []).length ? `<div class="seg type" role="group" aria-label="Reinigungsart">${ct.attributes.options.map((o) => `<button class="${o === ct.state ? "sel" : ""}" data-action="type:${hcEsc(o)}" aria-pressed="${o === ct.state}">${hcEsc(HC_CLEAN_TYPES[o.toLowerCase()] || o)}</button>`).join("")}</div>` : "";
+    // Verschleißteile
+    const parts = HC_VAC_PARTS.filter(([k]) => this._map[k]).map(([k, label]) => {
+      const v = this._num(k);
+      const col = v === null ? "var(--hc-track)" : v > 30 ? "var(--hc-green)" : v > 10 ? "var(--hc-amber)" : "var(--hc-red)";
+      return `<button class="part click" data-more="${k}" aria-label="${label}: ${this._fmt(v)} %"><div class="pl"><span>${label}</span><b>${this._fmt(v)} %</b></div><div class="pbar"><i style="width:${Math.max(0, Math.min(100, v ?? 0))}%;background:${col}"></i></div></button>`;
+    }).join("");
+    const totals = [];
+    if (this._map.total_count) totals.push(`${this._fmt(this._num("total_count"))} Reinigungen`);
+    if (this._map.total_area) totals.push(`${this._fmt(this._num("total_area"))} m²`);
+    if (this._map.total_time) totals.push(`${this._fmt(this._num("total_time"))} h`);
+    const warnTxt = !hcNoError(warn) ? warn : null;
+    const errTxt = state !== "error" && !hcNoError(err) ? err : null;
+    const batCls = battery === null ? "" : battery <= 20 ? "red" : battery <= 40 ? "amber" : "green";
+    return `
+      ${this._heroVac(state, charging, battery)}
+      <div class="main">
+        <div class="head ${state === "error" || state === "unavailable" ? "bad" : ""}">${hcEsc(head)}</div>
+        <div class="sub">${hcEsc(sub)}</div>
+        <div class="vstats">
+          <button class="vs click" data-more="${this._map.battery ? "battery" : "vac"}"><b class="${batCls}">${battery === null ? "–" : this._fmt(battery)}<small>%</small></b><span>Akku${charging && state === "docked" ? " · lädt" : ""}</span></button>
+          <button class="vs click" data-more="${this._map.area ? "area" : "vac"}"><b>${area === null ? "–" : this._fmt(area)}<small>m²</small></b><span>Fläche</span></button>
+          <button class="vs click" data-more="${this._map.time ? "time" : "vac"}"><b>${time === null ? "–" : this._fmt(time)}<small>min</small></b><span>Dauer</span></button>
+        </div>
+        <div class="vctl">${controls}</div>
+        ${fanRow ? `<div class="lbl">Saugkraft</div>${fanRow}` : ""}
+        ${typeRow ? `<div class="lbl">Reinigungsart</div>${typeRow}` : ""}
+        ${this._roomsHtml(active, busy)}
+        ${parts ? `<div class="lbl">Verschleißteile <span>verbleibend</span></div><div class="parts">${parts}</div>` : ""}
+      </div>
+      ${totals.length || warnTxt || errTxt ? `<div class="foot">
+        ${errTxt ? `<span class="warn">${hcIcon("alert")}${hcEsc(errTxt)}</span>` : ""}
+        ${warnTxt ? `<span class="warn">${hcIcon("alert")}${hcEsc(warnTxt)}</span>` : ""}
+        ${totals.length ? `<span>${hcIcon("chart")}Insgesamt ${hcEsc(totals.join(" · "))}</span>` : ""}</div>` : ""}`;
+  }
+
+  _fanIdx(f) { const i = HC_FAN_ORDER.indexOf(hcSlug(f)); return i < 0 ? 50 : i; }
+  _fanLabel(f) { return HC_FAN[hcSlug(f)] || String(f).replace(/_/g, " "); }
+
+  // Räume: Grundriss aus den Raumumrissen der Karte (antippen = Raum saugen), sonst Raumtasten
+  _roomsHtml(active, busy) {
+    const rooms = (this._rooms || []).filter((r) => r.button);
+    const shapes = this._shapes();
+    const mapSt = this._st("live_map") || this._st("map");
+    const hasImg = !!mapSt?.attributes.entity_picture;
+    if (!rooms.length && !hasImg) return "";
+    const color = (i) => HC_ROOM_COLORS[i % HC_ROOM_COLORS.length];
+    const showImg = this._showImg && hasImg;
+    const toggle = hasImg && shapes.length ? `<button class="mtog" data-action="mapimg">${hcIcon("map")}${showImg ? "Grundriss" : "Originalkarte"}</button>` : "";
+    let body = "";
+    if (showImg || (hasImg && !shapes.length)) {
+      const src = `${mapSt.attributes.entity_picture}${mapSt.entity_id.startsWith("image.") ? `&t=${encodeURIComponent(mapSt.state)}` : `&t=${Math.floor(Date.now() / 30000)}`}`;
+      body = `<div class="mimg"><img src="${hcEsc(src)}" alt="Karte" onerror="this.closest('.msec').style.display='none'"></div>`;
+    } else if (shapes.length) {
+      const asp = this._aspect || 1;
+      const W = 1000, H = 1000 * asp;
+      const all = shapes.flatMap((s) => s.points);
+      const xs = all.map((p) => p[0] * W), ys = all.map((p) => p[1] * H);
+      const pad = 30;
+      const vb = [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 2 * pad];
+      const polys = shapes.map((s, i) => {
+        const room = rooms.find((r) => (s.id !== undefined && r.id === s.id) || r.name === s.name);
+        const pts = this._smooth(s.points.map((p) => [p[0] * W, p[1] * H]));
+        const d = `M${pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}Z`;
+        const [cx, cy] = this._centroid(pts);
+        const on = active && s.name === active;
+        const ri = rooms.indexOf(room);
+        return `<g class="room ${room ? "tap" : ""} ${on ? "on" : ""}" style="--rc:${color(i)}" ${room ? `data-action="room:${ri}" role="button" tabindex="0" aria-label="${hcEsc(s.name)} saugen"` : ""}>
+          <path d="${d}"/><text x="${cx.toFixed(0)}" y="${cy.toFixed(0)}">${hcEsc(s.name)}</text></g>`;
+      }).join("");
+      body = `<svg class="fplan" viewBox="${vb.map((v) => v.toFixed(0)).join(" ")}" role="img" aria-label="Grundriss">${polys}</svg>`;
+    }
+    const chips = rooms.length && (!shapes.length || showImg) ? `<div class="rchips">${rooms.map((r, i) => {
+      const si = shapes.findIndex((s) => (s.id !== undefined && s.id === r.id) || s.name === r.name);
+      return `<button class="rchip ${active === r.name ? "on" : ""}" data-action="room:${i}" style="--rc:${color(si < 0 ? i : si)}"><i></i>${hcEsc(r.name)}</button>`;
+    }).join("")}</div>` : "";
+    return `<div class="msec"><div class="lbl">${rooms.length ? "Räume" : "Karte"} <span>${busy || !rooms.length ? "" : "antippen zum Saugen"}</span>${toggle}</div>${body}${chips}</div>`;
+  }
+
+  // Treppenkanten der Raumumrisse runden (Chaikin, zwei Durchgänge)
+  _smooth(pts) {
+    let p = pts;
+    for (let k = 0; k < 2; k++) {
+      const out = [];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i], b = p[(i + 1) % p.length];
+        out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      }
+      p = out;
+    }
+    return p;
+  }
+
+  _centroid(p) {
+    let a = 0, x = 0, y = 0;
+    for (let i = 0; i < p.length; i++) {
+      const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length];
+      const f = x0 * y1 - x1 * y0;
+      a += f; x += (x0 + x1) * f; y += (y0 + y1) * f;
+    }
+    if (Math.abs(a) < 1e-6) return p[0];
+    return [x / (3 * a), y / (3 * a)];
+  }
+
+  // Bühne: Boden, Ladestation, Roboter von oben – fährt Bahnen beim Saugen, steht in der Station beim Laden
+  _heroVac(state, charging, battery) {
+    const name = this._config.title || this._devName(this._st("vac")?.attributes.friendly_name || "Saugroboter");
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const lane = "M70 138 H270 V112 H70 V86 H270 V60 H70 Z";
+    let pos = "", motion = "";
+    if (state === "cleaning" && !reduce) motion = `<animateMotion dur="22s" repeatCount="indefinite" rotate="auto" path="${lane}"/>`;
+    else if (state === "cleaning") pos = "translate(200 100)";
+    else if (state === "returning" && !reduce) motion = `<animateMotion dur="5s" repeatCount="indefinite" rotate="auto" path="M150 100 H300"/>`;
+    else if (state === "docked") pos = "translate(306 100) rotate(180)";
+    else pos = `translate(175 100) rotate(${state === "error" ? 25 : -12})`;
+    const spin = state === "cleaning";
+    const led = state === "error" ? "#ff5f57" : state === "cleaning" ? "#4aa3ff" : charging ? "#3ddc84" : "#cfd8e3";
+    const brush = (x, y) => `<g transform="translate(${x} ${y})"><g class="sbr ${spin ? "spin" : ""}"><circle r="11" fill="none"/><path d="M0 0 L0 -11 M0 0 L9.5 5.5 M0 0 L-9.5 5.5"/></g></g>`;
+    const charge = state === "docked" && charging && (battery === null || battery < 100);
+    return `
+      <div class="hero vacx light">
+        <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(6 * 3600e3, state === "unavailable" || state === "error")}</div>
+        <svg class="scene" viewBox="0 0 400 170" role="img" aria-label="${hcEsc(HC_VAC_STATES[state] || state)}">
+          <defs>
+            <radialGradient id="vbody" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e3e8ef"/><stop offset="1" stop-color="#c3ccd8"/></radialGradient>
+            <linearGradient id="vdock" x1="0" x2="1"><stop offset="0" stop-color="#3a4352"/><stop offset="1" stop-color="#232a35"/></linearGradient>
+          </defs>
+          ${[70, 98, 126, 154].map((y, i) => `<path class="plank" d="M0 ${y} H400 M${[120, 70, 170, 30][i]} ${y} v-28 M${[120, 70, 170, 30][i] + 190} ${y} v-28"/>`).join("")}
+          ${state === "cleaning" ? `<path class="lane" d="${lane}"/><path class="flow on lanef" d="${lane}"/>` : ""}
+          <g class="dock">
+            <rect x="338" y="56" width="40" height="88" rx="10" fill="url(#vdock)"/>
+            <rect x="330" y="84" width="10" height="32" rx="3" class="pad"/>
+            <circle cx="358" cy="74" r="4" class="dled ${charge ? "pulse" : ""}" style="fill:${charging ? "#3ddc84" : "#9aa6b4"}"/>
+            ${charge ? `<path class="bolt" d="M361 96 l-7 12 h5 l-3 10 l8 -13 h-5 l3 -9 z"/>` : ""}
+          </g>
+          <g class="bot ${state === "error" ? "err" : ""}" ${pos ? `transform="${pos}"` : ""}>
+            ${motion}
+            <ellipse cx="2" cy="4" rx="33" ry="32" class="shadow"/>
+            ${state === "error" ? `<circle r="38" class="ering"/>` : ""}
+            <circle r="31" fill="url(#vbody)" class="body"/>
+            <path class="bumper" d="M14 -27 A31 31 0 0 1 14 27"/>
+            <circle r="21" class="ring"/>
+            <circle cx="-6" cy="0" r="9" class="lidar"/><circle cx="-8" cy="-2" r="3" class="lidar2"/>
+            <circle cx="12" cy="0" r="2.6" style="fill:${led}" class="led"/>
+            ${brush(20, -21)}${brush(20, 21)}
+          </g>
+        </svg>
+      </div>`;
+  }
+
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+  }
+
+  _action(a) {
+    const vac = this._map.vac;
+    if (a === "start") this._call("vacuum", "start", { entity_id: vac });
+    else if (a === "pause") this._call("vacuum", "pause", { entity_id: vac });
+    else if (a === "stop") this._call("vacuum", "stop", { entity_id: vac });
+    else if (a === "home") this._call("vacuum", "return_to_base", { entity_id: vac });
+    else if (a === "locate") {
+      if (this._map.find) this._call("switch", "turn_on", { entity_id: this._map.find });
+      else this._call("vacuum", "locate", { entity_id: vac });
+    } else if (a === "empty") this._call("button", "press", { entity_id: this._map.empty });
+    else if (a === "mapimg") { this._showImg = !this._showImg; this._last = ""; this._paint(); }
+    else if (a.startsWith("fan:")) this._call("vacuum", "set_fan_speed", { entity_id: vac, fan_speed: a.slice(4) });
+    else if (a.startsWith("type:")) this._call("select", "select_option", { entity_id: this._map.clean_type, option: a.slice(5) });
+    else if (a.startsWith("room:")) {
+      const r = (this._rooms || []).filter((x) => x.button)[Number(a.slice(5))];
+      if (!r || !window.confirm(`${r.name} jetzt saugen?`)) return;
+      this._roomRun = { name: r.name, t: Date.now() };
+      this._call("button", "press", { entity_id: r.button });
+    }
+  }
+
+  setConfig(config) {
+    super.setConfig(config);
+    if (!this._keys) {
+      this._keys = true;
+      this.shadowRoot.addEventListener("keydown", (ev) => {
+        const g = ev.composedPath().find((n) => n.classList?.contains("tap"));
+        if (g && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); this._action(g.dataset.action); }
+      });
+    }
+  }
+
+  _styles() {
+    return `
+      .hero.vacx { background: linear-gradient(180deg, #dce6f1 0%, #e9eff5 70%, #eef2f6 100%); }
+      .scene .plank { fill: none; stroke: rgba(110,125,150,.10); stroke-width: 1.2; }
+      .scene .lane { fill: none; stroke: rgba(74,163,255,.13); stroke-width: 40; stroke-linejoin: round; stroke-linecap: round; }
+      .scene .lanef { --c: #4aa3ff; stroke-width: 3; }
+      .scene .pad { fill: #9aa6b4; }
+      .scene .dled.pulse { animation: hc-vblink 1.6s ease-in-out infinite; }
+      @keyframes hc-vblink { 50% { opacity: .25; } }
+      .scene .bolt { fill: #3ddc84; }
+      .scene .shadow { fill: rgba(30,45,70,.16); }
+      .scene .body { stroke: #aeb8c5; stroke-width: 1.5; }
+      .scene .bumper { fill: none; stroke: #3a4352; stroke-width: 4.5; stroke-linecap: round; }
+      .scene .ring { fill: none; stroke: rgba(40,55,75,.09); stroke-width: 1.5; }
+      .scene .lidar { fill: #2b3240; } .scene .lidar2 { fill: rgba(255,255,255,.35); }
+      .scene .sbr path { stroke: #5c6879; stroke-width: 2; stroke-linecap: round; }
+      .scene .sbr { transform-box: fill-box; transform-origin: center; } .scene .sbr.spin { animation: hc-spin .35s linear infinite; }
+      .scene .ering { fill: none; stroke: #ff5f57; stroke-width: 3; animation: hc-vblink 1s steps(2) infinite; }
+      @keyframes hc-spin { to { transform: rotate(360deg); } }
+      .head.bad { color: var(--hc-red); }
+      .vstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 14px; }
+      .vs { display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 10px; border-radius: 14px; background: var(--hc-tile); text-align: left; }
+      .vs b { font-size: 24px; font-weight: 800; line-height: 1.05; } .vs small { font-size: 13px; color: var(--hc-fg2); font-weight: 600; margin-left: 2px; }
+      .vs b.green { color: var(--hc-green); } .vs b.amber { color: var(--hc-amber); } .vs b.red { color: var(--hc-red); }
+      .vs span { color: var(--hc-fg2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .vctl { display: flex; gap: 8px; margin-bottom: 6px; }
+      .vbtn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; background: var(--hc-tile); font-size: 13px; font-weight: 600; transition: background .15s, transform .1s; }
+      .vbtn:hover { background: color-mix(in srgb, var(--hc-blue) 14%, transparent); }
+      .vbtn:active { transform: scale(.96); }
+      .vbtn .vic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--hc-fg) 8%, transparent); }
+      .vbtn .vic .ic { width: 20px; height: 20px; }
+      .vbtn.main { flex: 1.4; background: var(--hc-blue); color: #fff; } .vbtn.main .vic { background: rgba(255,255,255,.2); }
+      .vbtn.main:hover { background: #2a71c9; }
+      .vbtn.dim { opacity: .4; cursor: default; } .vbtn.dim:hover { background: var(--hc-tile); }
+      .lbl { display: flex; align-items: center; gap: 8px; color: var(--hc-fg2); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin: 16px 0 8px; }
+      .lbl span { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .85; }
+      .seg { display: flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--hc-tile); }
+      .seg button { flex: 1; padding: 8px 2px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--hc-fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .seg button:hover { color: var(--hc-fg); }
+      .seg button.sel { background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--hc-blue); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+      .seg.type button.sel { color: #0f9b8e; }
+      .mtog { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: var(--hc-blue); padding: 3px 8px; border-radius: 8px; }
+      .mtog .ic { width: 16px; height: 16px; } .mtog:hover { background: color-mix(in srgb, var(--hc-blue) 12%, transparent); }
+      .fplan { display: block; width: 100%; height: auto; max-height: 300px; }
+      .room path { fill: color-mix(in srgb, var(--rc) 22%, transparent); stroke: var(--rc); stroke-width: 6; stroke-linejoin: round; transition: fill .15s; }
+      .room text { font-size: 38px; font-weight: 700; fill: var(--hc-fg); text-anchor: middle; dominant-baseline: middle; pointer-events: none; paint-order: stroke; stroke: var(--ha-card-background, var(--card-background-color, #fff)); stroke-width: 8px; stroke-linejoin: round; }
+      .room.tap { cursor: pointer; } .room.tap:hover path, .room.tap:focus-visible path { fill: color-mix(in srgb, var(--rc) 42%, transparent); }
+      .room:focus { outline: none; }
+      .room.on path { fill: color-mix(in srgb, var(--rc) 55%, transparent); animation: hc-vroom 1.6s ease-in-out infinite; }
+      @keyframes hc-vroom { 50% { fill: color-mix(in srgb, var(--rc) 25%, transparent); } }
+      .mimg { border-radius: 14px; overflow: hidden; background: #fff; } .mimg img { display: block; width: 100%; height: auto; max-height: 340px; object-fit: contain; }
+      .rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .rchip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--hc-tile); font-size: 13.5px; font-weight: 600; }
+      .rchip i { width: 9px; height: 9px; border-radius: 50%; background: var(--rc); }
+      .rchip:hover { background: color-mix(in srgb, var(--rc) 18%, transparent); } .rchip.on { background: var(--rc); color: #fff; } .rchip.on i { background: #fff; }
+      .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+      .part { display: block; padding: 10px 12px; border-radius: 12px; background: var(--hc-tile); text-align: left; }
+      .pl { display: flex; justify-content: space-between; font-size: 13px; color: var(--hc-fg2); margin-bottom: 7px; } .pl b { color: var(--hc-fg); }
+      .pbar { height: 6px; border-radius: 999px; background: var(--hc-track); overflow: hidden; } .pbar i { display: block; height: 100%; border-radius: 999px; }
+      @media (max-width: 380px) { .vbtn span:last-child { font-size: 11.5px; } }
+      @media (prefers-reduced-motion: reduce) { .scene .sbr.spin, .scene .dled.pulse, .room.on path, .scene .ering { animation: none; } }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -2794,6 +3180,22 @@ class HcAlarmEditor extends HcSimpleEditor {
 class HcHomeEditor extends HcSimpleEditor {
   static hint = "Räume, Personen, Geräte und Modi werden im YAML-Editor eingetragen (siehe README): persons, rooms (name, light, floor 0/1/outside, navigate), doors, devices, modes, temperature, pv, battery, ventilation, car, charging.";
 }
+class HcVacEditor extends HcSimpleEditor {
+  static hint = "Je Karte ein Saugroboter. Akku, Verschleißteile, Karte und Raumtasten (button.…_clean_<raum>) werden über das Gerät gefunden. Im YAML-Editor: rooms: { Büro: button.… } ordnet Raumtasten zu, map: image.… bzw. live_map: camera.… setzt die Karte.";
+  setConfig(config) {
+    super.setConfig(config);
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<label for="en">Saugroboter</label><input id="en" value="${hcEsc(this._config.entity || "")}" placeholder="vacuum.…">`;
+    this.shadowRoot.insertBefore(wrap, this.shadowRoot.querySelector(".hint"));
+    wrap.querySelector("#en").addEventListener("change", (ev) => {
+      const cfg = { ...this._config };
+      const v = ev.target.value.trim();
+      if (v) cfg.entity = v; else delete cfg.entity;
+      this._config = cfg;
+      this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+    });
+  }
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -2808,6 +3210,8 @@ hcDefine("hc-waste-card", HcWasteCard);
 hcDefine("hc-alarm-card", HcAlarmCard);
 hcDefine("hc-home-card", HcHomeCard);
 hcDefine("hc-camera-card", HcCameraCard);
+hcDefine("hc-vacuum-card", HcVacuumCard);
+hcDefine("hc-vacuum-card-editor", HcVacEditor);
 hcDefine("hc-home-card-editor", HcHomeEditor);
 hcDefine("hc-alarm-card-editor", HcAlarmEditor);
 hcDefine("hc-ventilation-card-editor", HcVentEditor);
@@ -2821,6 +3225,7 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-vacuum-card", name: "Saugroboter (ha-cards)", description: "Saugroboter mit Animation, Akku, Start/Pause/Station, Saugkraft, Reinigungsart, Grundriss mit Räumen zum Antippen und Verschleißteilen." },
   { type: "hc-camera-card", name: "Kameras (ha-cards)", description: "Eufy-Kameras im Raster: letzter Schnappschuss, Bewegung/Person, Akku, WLAN, Alarmmodus, Livebild per Tipp." },
   { type: "hc-home-card", name: "Hausstatus (ha-cards)", description: "Alles auf einen Blick: Haus mit beleuchteten Räumen, Personen, Hinweise, PV/Akku/Temperatur/Lüftung, Licht, Geräte, Hausmodi." },
   { type: "hc-alarm-card", name: "Wecker (ha-cards)", description: "Weckzeit in 5-Minuten-Schritten, Ein/Aus, Wochentage, nächster Wecker, Licht im Schlafzimmer." },

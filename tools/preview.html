@@ -167,6 +167,30 @@ devices.base={name:'Eufy Base'};
   add(`switch.${id}_camera_enabled`, ev.off?'off':'on', dv,{platform:'eufy_security'});
   add(`button.${id}_start_p2p_stream`,'unknown',dv,{platform:'eufy_security'}); add(`button.${id}_stop_p2p_stream`,'unknown',dv,{platform:'eufy_security'});
 });
+// Saugroboter (eufy_clean_local / robovac_mqtt) – Kartenbild unter tools/mock/vacmap.png
+const VC = scen.vac || {};
+devices.vu={name:'RoboVac unten'}; devices.vo={name:'Robovac oben'};
+const SHAPES=[{id:1,name:'Wohnzimmer',points:[[0.422,0.9114],[0.6171,0.9023],[0.6366,0.8568],[0.8805,0.8568],[0.9244,0.8295],[0.9293,0.5568],[0.9244,0.5114],[0.8317,0.4977],[0.7976,0.475],[0.4561,0.4705],[0.4073,0.4932],[0.3634,0.4841],[0.3341,0.525],[0.139,0.5295],[0.0902,0.5114],[0.0659,0.5977],[0.1585,0.6159],[0.178,0.7023],[0.1976,0.7386],[0.2902,0.7295],[0.2902,0.6386],[0.3146,0.6114],[0.4122,0.6205],[0.4122,0.8023],[0.3683,0.8659],[0.3683,0.9068]]},
+ {id:2,name:'Büro',points:[[0.3195,0.2977],[0.2902,0.2568],[0.3049,0.2341],[0.3049,0.1659],[0.2805,0.1114],[0.2366,0.0886],[0.222,0.0659],[0.2073,0.0614],[0.1634,0.0886],[0.1341,0.1068],[0.1049,0.0977],[0.0951,0.0841],[0.061,0.1295],[0.0756,0.1841],[0.1488,0.1795],[0.1585,0.2068],[0.1976,0.225],[0.2122,0.2795],[0.2561,0.2977],[0.3146,0.3023]]},
+ {id:3,name:'Flur',points:[[0.6415,0.3159],[0.6268,0.2614],[0.6024,0.2068],[0.6024,0.1795],[0.6268,0.1523],[0.6317,0.0705],[0.6024,0.0614],[0.3976,0.0614],[0.3829,0.0841],[0.3829,0.3023],[0.3683,0.3295],[0.339,0.325],[0.3146,0.3023],[0.2854,0.3023],[0.2463,0.3386],[0.2463,0.3932],[0.2756,0.4068],[0.422,0.4159],[0.4561,0.4705],[0.6317,0.4705],[0.6415,0.4477]]},
+ {id:4,name:'Küche',points:[[0.8024,0.4705],[0.8805,0.4614],[0.8902,0.4068],[0.8951,0.3523],[0.9341,0.3386],[0.9341,0.3023],[0.9,0.2841],[0.8854,0.2659],[0.8854,0.1205],[0.7293,0.1159],[0.7146,0.1295],[0.7146,0.275],[0.6951,0.2886],[0.661,0.3023],[0.6415,0.3205],[0.6415,0.4659],[0.7976,0.475]]}];
+add('vacuum.wohnzimmer_robovac_unten', VC.state??'docked','vu',{platform:'eufy_clean_local',changed:VC.since??1800e3,attr:{friendly_name:'RoboVac unten',fan_speed_list:['Quiet','Standard','Turbo','Max'],fan_speed:VC.fan??'Standard',status:'Charging',rooms:[{id:1,name:'Wohnzimmer'},{id:2,name:'Büro'},{id:3,name:'Flur'},{id:4,name:'Küche'}],supported_features:32572}});
+const vu=(id,v,o={})=>add(id,v,'vu',{platform:'eufy_clean_local',...o});
+vu('sensor.wohnzimmer_robovac_unten_battery',VC.bat??99,{attr:{device_class:'battery',unit_of_measurement:'%'}});
+vu('sensor.wohnzimmer_robovac_unten_status',VC.status??'Charging'); vu('sensor.wohnzimmer_robovac_unten_error',VC.err??'No error'); vu('sensor.wohnzimmer_robovac_unten_warning',VC.warn??'No warning');
+vu('sensor.wohnzimmer_robovac_unten_cleaning_area',VC.area??10); vu('sensor.wohnzimmer_robovac_unten_cleaning_time',VC.time??6);
+vu('sensor.wohnzimmer_robovac_unten_total_cleanings',742); vu('sensor.wohnzimmer_robovac_unten_total_cleaning_area',31798); vu('sensor.wohnzimmer_robovac_unten_total_cleaning_time','473.0');
+vu('sensor.wohnzimmer_robovac_unten_filter_remaining',97); vu('sensor.wohnzimmer_robovac_unten_side_brush_remaining',VC.side??50); vu('sensor.wohnzimmer_robovac_unten_rolling_brush_remaining',65); vu('sensor.wohnzimmer_robovac_unten_dust_bag_remaining',VC.bag??66);
+vu('select.wohnzimmer_robovac_unten_cleaning_type',VC.type??'Vacuum',{attr:{options:['Vacuum','Mop','Vacuum and mop','Vacuum then mop']}});
+vu('image.wohnzimmer_robovac_unten_map','2026-12-09T16:12:52Z',{attr:{entity_picture:'mock/vacmap.png?token=x',room_shapes:SHAPES}});
+vu('camera.wohnzimmer_robovac_unten_live_map','idle',{attr:{entity_picture:'mock/vacmap.png?token=y'}});
+vu('button.wohnzimmer_robovac_unten_empty_dust','unknown');
+['wohnzimmer','arbeitszimme','flur','kuche'].forEach(r=>vu(`button.wohnzimmer_robovac_unten_clean_${r}`,'unknown'));
+add('vacuum.flur_robovac_oben', VC.ostate??'cleaning','vo',{platform:'robovac_mqtt',changed:900e3,attr:{friendly_name:'Robovac oben',fan_speed_list:['No_suction','Standard','Quiet','Turbo','Boost_IQ','Max'],fan_speed:'Quiet',cleaning_time:0,cleaning_area:0,rooms:[],supported_features:14140}});
+add('sensor.flur_robovac_oben_battery',VC.obat??92,'vo',{platform:'robovac_mqtt',attr:{device_class:'battery',unit_of_measurement:'%'}});
+add('sensor.flur_robovac_oben_error_message','NONE','vo',{platform:'robovac_mqtt'}); add('sensor.flur_robovac_oben_task_status','Running','vo',{platform:'robovac_mqtt'});
+add('binary_sensor.flur_robovac_oben_charging','off','vo',{platform:'robovac_mqtt'}); add('switch.flur_robovac_oben_find_robot','off','vo',{platform:'robovac_mqtt'});
+add('camera.flur_robovac_oben_map','idle','vo',{platform:'robovac_mqtt',attr:{entity_picture:'mock/none.png?token=z'}});
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -178,7 +202,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
-card.setConfig(q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
+card.setConfig(q.get('card')==='vac'?{entity:VC.entity||'vacuum.wohnzimmer_robovac_unten'}:q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>

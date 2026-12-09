@@ -160,6 +160,28 @@ type: custom:hc-camera-card
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
 
+## Saugroboter
+
+```yaml
+type: custom:hc-vacuum-card
+entity: vacuum.wohnzimmer_robovac_unten
+```
+
+| Lädt in der Station | Saugt |
+|---|---|
+| ![](screenshots/sauger.png) | ![](screenshots/sauger-saugt.png) |
+
+- Roboter von oben: steht in der Station (Ladeanzeige blinkt), fährt beim Saugen Bahnen, rotiert bei Störung
+- Akku, Fläche und Dauer der aktuellen bzw. letzten Reinigung
+- Saugen / Pause / Weiter, Stopp, zur Station, Finden, Staub absaugen (je nach Gerät)
+- Saugkraft und Reinigungsart (Saugen, Wischen, Beides, Erst saugen) direkt umschalten
+- Grundriss aus den Raumumrissen der Karte; Tipp auf einen Raum saugt ihn (mit Rückfrage), umschaltbar auf die Originalkarte
+- Verschleißteile (Filter, Bürsten, Staubbeutel) mit Restanteil, gelb unter 30 %, rot unter 10 %; Fehler und Warnungen unten
+
+Je Saugroboter eine Karte. Akku, Sensoren, Karte und Raumtasten (`button.…_clean_<raum>`) gehören zum selben Gerät und werden selbst gefunden
+(getestet mit **eufy Clean Local** und **Eufy Robovac MQTT**). Heißt ein Raum inzwischen anders als seine Taste, ordnet `rooms: { Büro: button.… }` zu;
+`map: image.…` und `live_map: camera.…` setzen die Karte.
+
 ## Hausstatus
 
 | Nacht | Tag mit Hinweisen |
@@ -266,7 +288,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home` oder `cams`; Testbilder für `cams` unter `tools/mock/`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams` oder `vac`; Testbilder für `cams` und `vac` unter `tools/mock/`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 
