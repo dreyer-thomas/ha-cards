@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.2";
+const HC_VERSION = "0.11.3";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2650,11 +2650,12 @@ class HcCameraCard extends HcBaseCard {
       iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .3s; }
       iframe.on, video.on { opacity: 1; }
       video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; opacity: 0; transition: opacity .3s; }
+      .dbg { color: #7d8aa8; font-size: 11px; min-height: 13px; }
       .wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.55); }
     </style>
     <div class="bg"><div class="box">
       <div class="top"><div><b>${hcEsc(cam?.name || "Kamera")}</b><span class="st">verbinde …</span></div><button class="x" aria-label="Schließen">✕</button></div>
-      <div class="vid" style="${frame ? `background-image:url('${hcEsc(frame.url)}')` : ""}"><div class="wait">Kamera wird geweckt …</div></div>
+      <div class="dbg"></div><div class="vid" style="${frame ? `background-image:url('${hcEsc(frame.url)}')` : ""}"><div class="wait">Kamera wird geweckt …</div></div>
     </div></div>`;
     sr.querySelector(".x").addEventListener("click", () => this._closePlayer(true));
     sr.querySelector(".bg").addEventListener("click", (ev) => { if (ev.target.classList.contains("bg")) this._closePlayer(true); });
@@ -2673,7 +2674,7 @@ class HcCameraCard extends HcBaseCard {
         if (!this._player || this._player.i !== i) { resolve(); return; }
         if (Date.now() - t0 > 25000) { resolve(); return; }
         fetch(`${g.base}api/streams?src=${encodeURIComponent(name)}`, { cache: "no-store", credentials: "same-origin" })
-          .then((r) => (r.ok ? r.json() : null)).then((s) => {
+          .then((r) => { const d = this._player?.sr.querySelector(".dbg"); if (d) d.textContent = `v${HC_VERSION} · warte auf go2rtc (HTTP ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)`; return r.ok ? r.json() : null; }).then((s) => {
             const prods = s?.producers || [];
             if (prods.some((p) => (p.bytes_recv || 0) > 0 || (p.receivers || []).length)) { setTimeout(resolve, 300); return; }
             const w = this._player?.sr.querySelector(".wait"); if (w && Date.now() - t0 > 1500) w.textContent = "Bild kommt gleich …";
@@ -2695,8 +2696,11 @@ class HcCameraCard extends HcBaseCard {
       const w = p.sr.querySelector(".wait"); if (w) w.remove();
       const st = p.sr.querySelector(".st"); if (st) st.textContent = label;
     };
-    const fallback = () => {
+    const dbg = (m) => { const d = p.sr.querySelector(".dbg"); if (d) d.textContent = `v${HC_VERSION} · ${m}`; };
+    dbg(`WebRTC wird aufgebaut (${typeof RTCPeerConnection === "function" ? "RTC ok" : "kein RTC"})`);
+    const fallback = (err) => {
       if (this._player !== p || p.fallback) return;
+      dbg(`WebRTC ging nicht${err ? `: ${err.message || err}` : ""} (Verbindung: ${p.pc?.connectionState || "–"}, ICE: ${p.pc?.iceConnectionState || "–"}) → go2rtc-Player`);
       p.fallback = true;
       try { p.pc?.close(); } catch (e) { /* egal */ }
       p.video?.remove();
@@ -2716,8 +2720,9 @@ class HcCameraCard extends HcBaseCard {
       pc.addTransceiver("audio", { direction: "recvonly" });
       const ms = new MediaStream();
       v.srcObject = ms;
-      pc.ontrack = (ev) => { ms.addTrack(ev.track); v.play().catch(() => {}); };
-      v.addEventListener("playing", () => { v.classList.add("on"); done("live"); }, { once: true });
+      pc.ontrack = (ev) => { ms.addTrack(ev.track); v.play().catch((e) => dbg(`Abspielen blockiert: ${e.message}`)); };
+      pc.addEventListener("connectionstatechange", () => dbg(`WebRTC: ${pc.connectionState}`));
+      v.addEventListener("playing", () => { v.classList.add("on"); done("live"); dbg("WebRTC läuft"); }, { once: true });
       pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => new Promise((res) => {
         if (pc.iceGatheringState === "complete") { res(); return; }
         const to = setTimeout(res, 1500);
@@ -2726,8 +2731,8 @@ class HcCameraCard extends HcBaseCard {
         .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`go2rtc ${r.status}`))))
         .then((sdp) => pc.setRemoteDescription({ type: "answer", sdp }))
         .catch(fallback);
-      setTimeout(() => { if (this._player === p && !v.classList.contains("on")) fallback(); }, 10000);
-    } catch (e) { fallback(); }
+      setTimeout(() => { if (this._player === p && !v.classList.contains("on")) fallback(new Error("Zeitüberschreitung")); }, 10000);
+    } catch (e) { fallback(e); }
   }
 
   _closePlayer(stop) {
