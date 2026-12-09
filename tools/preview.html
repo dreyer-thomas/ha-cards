@@ -211,6 +211,13 @@ add('media_player.65oled754_12_2', TV.off?'off':'on','tvd',{platform:'philips_js
 add('light.65oled754_12_ambilight', TV.ambi??'on','tvd',{platform:'philips_js',attr:{friendly_name:'Ambilight',effect:'FOLLOW_COLOR: HOT_LAVA',rgb_color:[255,120,40],effect_list:["FOLLOW_COLOR: AUTOMATIC_HUE: Expert","FOLLOW_COLOR: DEEP_WATER","FOLLOW_COLOR: FRESH_NATURE","FOLLOW_COLOR: HOT_LAVA","FOLLOW_COLOR: ISF_BLUE","FOLLOW_COLOR: MANUAL_HUE: Expert","FOLLOW_COLOR: PTA_LOUNGE","Mode: expert","Mode: manual"]}});
 add('remote.65oled754_12_fernbedienung','on','tvd',{platform:'philips_js'});
 add('switch.65oled754_12_ambilight_hue','off','tvd',{platform:'philips_js'});
+// Receiver (onkyo) und Apple TV
+const AV = scen.av || {};
+add('media_player.tx_nr646_2', AV.rx??'on', null, {platform:'onkyo',attr:{friendly_name:'TX-NR646',supported_features:69004,volume_level:0.32,is_volume_muted:false,source:'VIDEO2 ··· CBL/SAT',source_list:['VIDEO1 ··· VCR/DVR ··· STB/DVR','VIDEO2 ··· CBL/SAT','BLUETOOTH','TUNER','NET'],sound_mode:'Stereo',sound_mode_list:['Stereo','Direct','Dolby Surround','All Ch Stereo']}});
+add('media_player.tx_nr646_zone_2', 'off', null, {platform:'onkyo',attr:{friendly_name:'TX-NR646 Zone 2'}});
+devices.atv={name:'Wohnzimmer'};
+add('media_player.wohnzimmer', AV.atv??'playing','atv',{platform:'apple_tv',attr:{friendly_name:'Wohnzimmer',supported_features:450487,app_name:'Netflix',media_title:'Wednesday',media_series_title:'Staffel 2 · Folge 3',media_duration:3120,media_position:1260,media_position_updated_at:new Date().toISOString(),entity_picture:'mock/carport.jpg',volume_level:0.4,source_list:['Apple Events','App Store','ARD Mediathek','Das Erste','Musik','Netflix','Prime Video','Spotify','Tagesschau','TV','YouTube','ZDF','Fotos','Podcasts','tvStorageInfo']}});
+add('remote.wohnzimmer','on','atv',{platform:'apple_tv'});
 const midnight=new Date(); midnight.setHours(0,0,0,0);
 const hass={states,entities,devices,locale:{language:'de'},language:'de',callService:()=>Promise.resolve(),
  callWS:(m)=>{ if (m.type==='schedule/list') return V.noAdmin ? Promise.reject(new Error('unauthorized')) : Promise.resolve(VPLANS); const res={}; const h=(o)=>({start:midnight.getTime()+o*3600e3});
@@ -222,7 +229,7 @@ const hass={states,entities,devices,locale:{language:'de'},language:'de',callSer
   res['sensor.fritz_box_7590_ax_gb_gesendet']=[{...h(-1),state:37.2}];
   res['sensor.tesla_wall_connector_energie']=[{start:ms.getTime()-86400e3,state:2371.2},{start:midnight.getTime()-86400e3,state:2490.1}];
   return Promise.resolve(res);}};
-const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card',light:'hc-light-card',tv:'hc-tv-card'};
+const tags={weather:'hc-weather-station-card',nas:'hc-diskstation-card',dw:'hc-dishwasher-card',wb:'hc-wallbox-card',pr:'hc-printer-card',fb:'hc-fritzbox-card',vent:'hc-ventilation-card',waste:'hc-waste-card',alarm:'hc-alarm-card',home:'hc-home-card',cams:'hc-camera-card',vac:'hc-vacuum-card',light:'hc-light-card',tv:'hc-tv-card',rx:'hc-receiver-card',atv:'hc-appletv-card'};
 const card=document.createElement(tags[q.get('card')]||tags.weather);
 card.setConfig(q.get('card')==='light'?{entity:LI.entity||'light.fernseher'}:q.get('card')==='vac'?{entity:VC.entity||'vacuum.wohnzimmer_robovac_unten'}:q.get('card')==='alarm'?{light:'switch.bettlicht'}:q.get('card')==='home'?HOMECFG:{}); document.getElementById('wrap').appendChild(card); card.hass=hass; window.card=card;
 </script></body></html>

@@ -9,6 +9,8 @@
  *   custom:hc-vacuum-card            Saugroboter (eufy_clean_local, robovac_mqtt u. a.)
  *   custom:hc-light-card             Licht / Hue-Raum, kompakt
  *   custom:hc-tv-card                Fernseher (Philips TV) mit Ambilight und Fernbedienung
+ *   custom:hc-receiver-card          AV-Receiver (Onkyo)
+ *   custom:hc-appletv-card           Apple TV
  *
  * Beide Karten finden ihre Entitäten selbst; die minimale Konfiguration ist nur der Typ.
  * Gestaltung angelehnt an die Karten von BavarianData (Chris Krammer, MIT),
@@ -16,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.12.0";
+const HC_VERSION = "0.13.0";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -3916,6 +3918,309 @@ class HcTvCard extends HcBaseCard {
 }
 
 // ---------------------------------------------------------------------------
+// AV-Receiver (Integration onkyo u. a.) und Apple TV (Integration apple_tv)
+// ---------------------------------------------------------------------------
+const hcOff = (st) => !st || ["off", "standby", "unavailable", "unknown"].includes(st.state);
+const hcSrcName = (s, map) => (map && map[s]) || (String(s).includes("···") ? String(s).split("···").pop().trim() : String(s))
+  .replace(/^BLUETOOTH$/i, "Bluetooth").replace(/^TUNER$/i, "Radio").replace(/^NET$/i, "Netzwerk");
+
+const HC_MEDIA_CSS = `
+      .tvhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .pwr { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--hc-tile); }
+      .pwr .ic { width: 26px; height: 26px; fill: var(--hc-fg2); }
+      .pwr.on { background: var(--hc-red); } .pwr.on .ic { fill: #fff; }
+      .pwr:not(.on):hover { background: color-mix(in srgb, var(--hc-green) 20%, transparent); } .pwr:not(.on):hover .ic { fill: var(--hc-green); }
+      .pwr:disabled { opacity: .4; cursor: default; }
+      .tvrow { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+      .rb { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--hc-tile); font-size: 22px; font-weight: 600; }
+      .rb .ic { width: 22px; height: 22px; } .rb:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .sl { position: relative; flex: 1; height: 40px; border-radius: 12px; background: var(--hc-tile); overflow: hidden; cursor: pointer; touch-action: none; user-select: none; }
+      .slf { position: absolute; inset: 0 auto 0 0; width: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--hc-blue) 45%, transparent), var(--hc-blue)); transition: width .2s; }
+      .sl.drag .slf { transition: none; }
+      .slt { position: absolute; left: 12px; top: 0; bottom: 0; display: flex; align-items: center; font-weight: 700; font-size: 14px; pointer-events: none; }
+      .lbl { display: flex; align-items: center; gap: 8px; color: var(--hc-fg2); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin: 16px 0 8px; }
+      .lbl span { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--hc-green); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip { padding: 7px 12px; border-radius: 999px; background: var(--hc-tile); font-size: 13px; font-weight: 600; }
+      .chip:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .chip.sel { background: var(--hc-blue); color: #fff; } .chip.more { color: var(--hc-fg2); }
+      .chip.rainbow { width: 32px; padding: 0; height: 30px; background: conic-gradient(#ff5f57, #ffbd2e, #f5e663, #3ddc84, #2fb3c6, #4f8ef7, #b46ee0, #ff5f57); }
+      .ambi { display: flex; align-items: flex-start; gap: 12px; }
+      .tgl { flex: none; position: relative; width: 50px; height: 30px; border-radius: 999px; background: var(--hc-track); transition: background .2s; }
+      .tgl i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+      .tgl.on { background: var(--ac, var(--hc-blue)); } .tgl.on i { transform: translateX(20px); } .tgl:disabled { opacity: .4; }
+      .remote { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+      .pad { position: relative; width: 150px; height: 150px; border-radius: 50%; background: var(--hc-tile); flex: none; }
+      .pk { position: absolute; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; }
+      .pk .ic { width: 26px; height: 26px; } .pk:hover { background: color-mix(in srgb, var(--hc-blue) 18%, transparent); }
+      .pk.up { left: 52px; top: 4px; } .pk.up .ic { transform: rotate(90deg); }
+      .pk.down { left: 52px; bottom: 4px; } .pk.down .ic { transform: rotate(90deg); }
+      .pk.left { left: 4px; top: 52px; } .pk.right { right: 4px; top: 52px; }
+      .pk.ok { left: 45px; top: 45px; width: 60px; height: 60px; background: var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 1px 4px rgba(0,0,0,.15); font-weight: 800; }
+      .pk.ok:hover { background: var(--hc-blue); color: #fff; }
+      .rkeys { flex: 1; min-width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .rk { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 9px 6px; border-radius: 10px; background: var(--hc-tile); font-size: 13px; font-weight: 600; }
+      .rk .ic { width: 16px; height: 16px; } .rk:hover { background: color-mix(in srgb, var(--hc-blue) 15%, transparent); }
+      .rk:active, .pk:active, .rb:active { transform: scale(.95); }`;
+// gemeinsame Bausteine: Lautstärke-Zeile, Steuerkreuz
+const hcVolRow = (st, feat) => {
+  const a = st.attributes;
+  const vol = Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) : null;
+  const muted = a.is_volume_muted === true;
+  if (!(feat & 4 || feat & 1024)) return "";
+  return `<div class="tvrow">
+    ${feat & 8 ? `<button class="rb" data-action="mute" aria-label="${muted ? "Ton an" : "Stumm"}">${hcIcon(muted ? "mute" : "volume")}</button>` : ""}
+    ${feat & 4 && vol !== null ? `<div class="sl tvsl" data-slider="1" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuenow="${vol}" style="--p:${vol}%"><div class="slf"></div><span class="slt">${muted ? "stumm" : vol}</span></div>` : '<div style="flex:1"></div>'}
+    ${feat & 1024 ? '<button class="rb" data-action="voldown" aria-label="Leiser">−</button><button class="rb" data-action="volup" aria-label="Lauter">+</button>' : ""}
+  </div>`;
+};
+const hcPad = (keys) => `<div class="remote"><div class="pad">
+    <button class="pk up" data-action="key:up" aria-label="Hoch">${hcIcon("left")}</button>
+    <button class="pk left" data-action="key:left" aria-label="Links">${hcIcon("left")}</button>
+    <button class="pk ok" data-action="key:ok">OK</button>
+    <button class="pk right" data-action="key:right" aria-label="Rechts">${hcIcon("right")}</button>
+    <button class="pk down" data-action="key:down" aria-label="Runter">${hcIcon("right")}</button>
+  </div><div class="rkeys">${keys.map(([k, label]) => `<button class="rk" data-action="key:${k}">${label}</button>`).join("")}</div></div>`;
+
+// Lautstärke-Regler (ziehen/tippen) für Medienkarten; sendet volume_set an this._map[volKey]
+class HcMediaBase extends HcBaseCard {
+  setConfig(config) {
+    super.setConfig(config);
+    if (this._sliderInit) return;
+    this._sliderInit = true;
+    const sr = this.shadowRoot;
+    const pctAt = (el, x) => { const r = el.getBoundingClientRect(); return Math.min(100, Math.max(0, Math.round(((x - r.left) / r.width) * 100))); };
+    const show = (el, p) => { el.style.setProperty("--p", `${p}%`); const tx = el.querySelector(".slt"); if (tx) tx.textContent = `${p}`; };
+    sr.addEventListener("pointerdown", (ev) => {
+      const el = ev.composedPath().find((n) => n.dataset?.slider);
+      if (!el) return;
+      ev.preventDefault(); el.setPointerCapture?.(ev.pointerId);
+      this._drag = { el, p: pctAt(el, ev.clientX) }; el.classList.add("drag"); show(el, this._drag.p);
+    });
+    sr.addEventListener("pointermove", (ev) => { if (!this._drag) return; this._drag.p = pctAt(this._drag.el, ev.clientX); show(this._drag.el, this._drag.p); });
+    const end = () => {
+      if (!this._drag) return;
+      const p = this._drag.p; this._drag = null;
+      this._call("media_player", "volume_set", { entity_id: this._map[this._volKey || "mp"], volume_level: p / 100 });
+      this._last = ""; this._paint();
+    };
+    sr.addEventListener("pointerup", end); sr.addEventListener("pointercancel", end);
+  }
+  _paint() { if (!this._drag) super._paint(); }
+  _call(domain, service, data) {
+    return this._hass.callService(domain, service, data).catch((err) => {
+      this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: err?.message || String(err) }, bubbles: true, composed: true }));
+    });
+  }
+  _mediaAction(a, key) {
+    const id = this._map[key], st = this._st(key);
+    if (a === "power") { this._call("media_player", hcOff(st) ? "turn_on" : "turn_off", { entity_id: id }); return true; }
+    if (a === "mute") { this._call("media_player", "volume_mute", { entity_id: id, is_volume_muted: !st.attributes.is_volume_muted }); return true; }
+    if (a === "volup") { this._call("media_player", "volume_up", { entity_id: id }); return true; }
+    if (a === "voldown") { this._call("media_player", "volume_down", { entity_id: id }); return true; }
+    if (a.startsWith("src:")) { this._call("media_player", "select_source", { entity_id: id, source: a.slice(4) }); return true; }
+    return false;
+  }
+}
+
+// ---- AV-Receiver ----
+class HcReceiverCard extends HcMediaBase {
+  static getStubConfig(hass) {
+    const e = hass && Object.values(hass.entities || {}).find((x) => x.platform === "onkyo" && x.entity_id.startsWith("media_player.") && !/zone/.test(x.entity_id));
+    return e ? { entity: e.entity_id } : {};
+  }
+  static getConfigElement() { return document.createElement("hc-receiver-card-editor"); }
+  _emptyText() { return "Kein Receiver gefunden. Im YAML-Editor entity: media_player.… angeben."; }
+  getCardSize() { return 6; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const ents = Object.values(hass.entities || {});
+    const mp = c.entity || ents.find((e) => e.platform === "onkyo" && e.entity_id.startsWith("media_player.") && !/zone/.test(e.entity_id))?.entity_id;
+    if (!mp || !hass.states[mp]) return;
+    const map = { mp };
+    const z2 = c.zone2 === false ? null : (c.zone2 || ents.find((e) => e.platform === hass.entities[mp]?.platform && /zone_?2/.test(e.entity_id))?.entity_id);
+    if (z2 && hass.states[z2]) map.z2 = z2;
+    this._map = map;
+  }
+
+  _render() {
+    const st = this._st("mp"), a = st.attributes;
+    const on = !hcOff(st), unav = st.state === "unavailable";
+    const feat = a.supported_features || 0;
+    const names = this._config.source_names;
+    const src = a.source ? hcSrcName(a.source, names) : "";
+    const vol = Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) : null;
+    const name = this._config.title || a.friendly_name || "Receiver";
+    const srcs = a.source_list || [];
+    const modes = (a.sound_mode_list || []).filter((m) => m !== "NOT_IMPLEMENTED");
+    const z2 = this._st("z2"), z2on = z2 && !hcOff(z2);
+    return `
+      <div class="hero avr ${on ? "on" : "light"}">
+        <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(24 * 3600e3, unav)}</div>
+        <svg class="scene" viewBox="0 0 400 150" role="img" aria-label="Receiver">
+          <defs><linearGradient id="avbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f4a"/><stop offset="1" stop-color="#1c1f26"/></linearGradient></defs>
+          <rect x="40" y="30" width="320" height="92" rx="8" fill="url(#avbody)"/>
+          <rect x="40" y="30" width="320" height="6" rx="3" fill="rgba(255,255,255,.08)"/>
+          <circle cx="300" cy="78" r="24" class="knob"/><circle cx="300" cy="78" r="18" class="knob2"/>
+          <line x1="300" y1="78" x2="${300 + 14 * Math.cos(((vol ?? 0) / 100) * 4.7 + 2.36)}" y2="${78 + 14 * Math.sin(((vol ?? 0) / 100) * 4.7 + 2.36)}" class="kmark ${on ? "on" : ""}"/>
+          <rect x="62" y="56" width="190" height="44" rx="4" class="disp ${on ? "on" : ""}"/>
+          ${on ? `<text x="72" y="74" class="dtx">${hcEsc(src.toUpperCase().slice(0, 18))}</text><text x="72" y="92" class="dtx sm">${hcEsc(modes.length && a.sound_mode ? String(a.sound_mode).toUpperCase().slice(0, 16) : "")}</text><text x="244" y="92" class="dtx vol">${vol === null ? "" : vol}</text>` : ""}
+          <circle cx="56" cy="110" r="2.2" class="pled ${on ? "on" : ""}"/>
+          <rect x="60" y="122" width="18" height="6" rx="2" class="foot"/><rect x="322" y="122" width="18" height="6" rx="2" class="foot"/>
+        </svg>
+      </div>
+      <div class="main">
+        <div class="tvhead">
+          <div><div class="head">${hcEsc(unav ? "Nicht erreichbar" : on ? (src || "An") : "Aus")}</div>
+            <div class="sub">${hcEsc(unav ? "Receiver ist vom Netz getrennt oder im Tiefschlaf (Netzwerk-Standby aus)" : on ? (a.sound_mode ? `Klang: ${a.sound_mode}` : "an") : "zum Einschalten ⏻ tippen")}</div></div>
+          <button class="pwr ${on ? "on" : ""}" data-action="power" aria-label="${on ? "Ausschalten" : "Einschalten"}" ${unav ? "disabled" : ""}>${hcIcon("power")}</button>
+        </div>
+        ${on ? hcVolRow(st, feat) : ""}
+        ${on && srcs.length ? `<div class="lbl">Eingang</div><div class="chips">${srcs.map((s) => `<button class="chip ${s === a.source ? "sel" : ""}" data-action="src:${hcEsc(s)}">${hcEsc(hcSrcName(s, names))}</button>`).join("")}</div>` : ""}
+        ${on && modes.length ? `<div class="lbl">Klang</div><div class="chips">${modes.map((m) => `<button class="chip ${m === a.sound_mode ? "sel" : ""}" data-action="mode:${hcEsc(m)}">${hcEsc(m)}</button>`).join("")}</div>` : ""}
+        ${z2 ? `<div class="lbl">Zone 2</div><div class="z2"><button class="tgl ${z2on ? "on" : ""}" data-action="z2" role="switch" aria-checked="${z2on}" aria-label="Zone 2" ${z2.state === "unavailable" ? "disabled" : ""}><i></i></button>
+          <span>${hcEsc(z2.state === "unavailable" ? "nicht erreichbar" : z2on ? `${z2.attributes.source ? hcSrcName(z2.attributes.source, names) : "an"}${Number.isFinite(z2.attributes.volume_level) ? ` · ${Math.round(z2.attributes.volume_level * 100)}` : ""}` : "aus")}</span></div>` : ""}
+      </div>`;
+  }
+
+  _action(a) {
+    if (this._mediaAction(a, "mp")) return;
+    if (a.startsWith("mode:")) this._call("media_player", "select_sound_mode", { entity_id: this._map.mp, sound_mode: a.slice(5) });
+    else if (a === "z2") this._call("media_player", hcOff(this._st("z2")) ? "turn_on" : "turn_off", { entity_id: this._map.z2 });
+  }
+
+  _styles() {
+    return HC_MEDIA_CSS + `
+      .hero.avr { background: linear-gradient(180deg, #e4e7ec 0%, #eef0f3 100%); }
+      .hero.avr.on { background: linear-gradient(180deg, #2a2f3a 0%, #1d2129 100%); }
+      .hero.avr.on .hero__title { color: #fff; }
+      .scene .knob { fill: #2b2f38; stroke: #4a505c; stroke-width: 2; } .scene .knob2 { fill: #353a45; }
+      .scene .kmark { stroke: #8a93a3; stroke-width: 3; stroke-linecap: round; } .scene .kmark.on { stroke: #4aa3ff; }
+      .scene .disp { fill: #0b0d12; } .scene .disp.on { fill: #0d1a2b; stroke: #1f4f7a; }
+      .scene .dtx { fill: #6ec1ff; font: 700 13px ui-monospace, Menlo, monospace; letter-spacing: 1px; } .scene .dtx.sm { font-size: 10px; fill: #4f9bd6; }
+      .scene .dtx.vol { font-size: 16px; text-anchor: end; }
+      .scene .pled { fill: #c0392b; } .scene .pled.on { fill: #3ddc84; }
+      .scene .foot { fill: #15171c; }
+      .z2 { display: flex; align-items: center; gap: 12px; color: var(--hc-fg2); font-size: 14px; }`;
+  }
+}
+
+// ---- Apple TV ----
+const HC_ATV_APPS = ["Netflix", "Prime Video", "YouTube", "ARD Mediathek", "ZDF", "Das Erste", "Tagesschau", "Spotify", "Musik", "TV"];
+class HcAppleTvCard extends HcMediaBase {
+  static getStubConfig(hass) {
+    const e = hass && Object.values(hass.entities || {}).find((x) => x.platform === "apple_tv" && x.entity_id.startsWith("media_player."));
+    return e ? { entity: e.entity_id } : {};
+  }
+  static getConfigElement() { return document.createElement("hc-appletv-card-editor"); }
+  _emptyText() { return "Kein Apple TV gefunden (Integration „Apple TV“). Im YAML-Editor entity: media_player.… angeben."; }
+  getCardSize() { return 8; }
+
+  _discover() {
+    const hass = this._hass, c = this._config;
+    const ents = Object.values(hass.entities || {});
+    const mp = c.entity || ents.find((e) => e.platform === "apple_tv" && e.entity_id.startsWith("media_player."))?.entity_id;
+    if (!mp || !hass.states[mp]) return;
+    const dev = hass.entities[mp]?.device_id;
+    const map = { mp };
+    const rem = c.remote || ents.find((e) => e.device_id && e.device_id === dev && e.entity_id.startsWith("remote."))?.entity_id;
+    if (rem) map.remote = rem;
+    this._map = map;
+  }
+
+  _render() {
+    const st = this._st("mp"), a = st.attributes;
+    const on = !hcOff(st), unav = st.state === "unavailable";
+    const feat = a.supported_features || 0;
+    const playing = st.state === "playing";
+    const pic = a.entity_picture && on && (a.media_title || a.app_name) ? a.entity_picture : "";
+    const name = this._config.title || "Apple TV";
+    const title = a.media_title || (on ? a.app_name || "Startbildschirm" : "");
+    const sub = on ? [a.media_artist || a.media_series_title, a.media_album_name, a.media_title && a.app_name].filter(Boolean).join(" · ") : "";
+    const dur = a.media_duration, pos = a.media_position;
+    const posNow = Number.isFinite(pos) ? pos + (playing && a.media_position_updated_at ? (Date.now() - Date.parse(a.media_position_updated_at)) / 1000 : 0) : null;
+    const pct = on && Number.isFinite(dur) && dur > 0 && posNow !== null ? Math.min(100, (posNow / dur) * 100) : null;
+    const t = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:` : "") + `${String(Math.floor((s % 3600) / 60)).padStart(s >= 3600 ? 2 : 1, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    const apps = (this._config.apps || HC_ATV_APPS).filter((x) => (a.source_list || []).includes(x));
+    const all = (a.source_list || []).filter((x) => !apps.includes(x) && !/^(tvStorageInfo|Developer|TestFlight)$/.test(x));
+    if (pct !== null && playing && !this._tick) this._tick = setInterval(() => { this._last = ""; this._paint(); }, 1000);
+    if ((pct === null || !playing) && this._tick) { clearInterval(this._tick); this._tick = null; }
+    return `
+      <div class="hero atv ${on ? "on" : "light"}" style="${pic ? `--art:url('${hcEsc(pic)}')` : ""}">
+        ${pic ? '<div class="artbg"></div>' : ""}
+        <div class="hero__top"><div class="hero__title">${hcEsc(name)}</div>${this._pill(24 * 3600e3, unav)}</div>
+        <div class="np">
+          ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : `<div class="art ph">${hcIcon("tv")}</div>`}
+          <div class="npt">
+            <div class="npa">${hcEsc(on ? (a.app_name || "Apple TV") : unav ? "nicht erreichbar" : "Standby")}</div>
+            <div class="npn">${hcEsc(on ? title : "Apple TV schläft")}</div>
+            ${sub ? `<div class="nps">${hcEsc(sub)}</div>` : ""}
+            ${pct !== null ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="ptime"><span>${t(posNow)}</span><span>${t(dur)}</span></div>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="tvhead">
+          <div class="mctl">
+            ${on ? `<button class="mc" data-action="prev" aria-label="Zurück">${hcIcon("left")}${hcIcon("left")}</button>
+            <button class="mc big" data-action="playpause" aria-label="${playing ? "Pause" : "Abspielen"}">${hcIcon(playing ? "pause" : "play")}</button>
+            <button class="mc" data-action="next" aria-label="Weiter">${hcIcon("right")}${hcIcon("right")}</button>` : `<div class="sub">zum Aufwecken ⏻ tippen</div>`}
+          </div>
+          <button class="pwr ${on ? "on" : ""}" data-action="power" aria-label="${on ? "Ruhezustand" : "Aufwecken"}" ${unav ? "disabled" : ""}>${hcIcon("power")}</button>
+        </div>
+        ${on ? hcVolRow(st, feat) : ""}
+        ${apps.length || all.length ? `<div class="lbl">Apps</div><div class="chips">${apps.map((x) => `<button class="chip ${x === a.app_name || x === a.source ? "sel" : ""}" data-action="src:${hcEsc(x)}">${hcEsc(x)}</button>`).join("")}
+          ${this._allApps ? all.map((x) => `<button class="chip" data-action="src:${hcEsc(x)}">${hcEsc(x)}</button>`).join("") : ""}
+          ${all.length ? `<button class="chip more" data-action="allapps">${this._allApps ? "weniger" : `+${all.length}`}</button>` : ""}</div>` : ""}
+        ${this._map.remote && on ? `<div class="lbl">Fernbedienung</div>${hcPad([["menu", "Zurück"], ["home", "Home"], ["top", "Menü"], ["play", `${hcIcon("play")}${hcIcon("pause")}`], ["back10", "− 10 s"], ["fwd10", "+ 10 s"]])}` : ""}
+      </div>`;
+  }
+
+  disconnectedCallback() { clearInterval(this._tick); this._tick = null; }
+
+  _action(a) {
+    const id = this._map.mp;
+    if (a === "power") {
+      if (hcOff(this._st("mp")) && this._map.remote) this._call("remote", "turn_on", { entity_id: this._map.remote }).then(() => this._call("media_player", "turn_on", { entity_id: id }));
+      else this._mediaAction(a, "mp");
+      return;
+    }
+    if (this._mediaAction(a, "mp")) return;
+    if (a === "playpause") this._call("media_player", "media_play_pause", { entity_id: id });
+    else if (a === "next") this._call("media_player", "media_next_track", { entity_id: id });
+    else if (a === "prev") this._call("media_player", "media_previous_track", { entity_id: id });
+    else if (a === "allapps") { this._allApps = !this._allApps; this._last = ""; this._paint(); }
+    else if (a.startsWith("key:")) {
+      const k = { up: "up", down: "down", left: "left", right: "right", ok: "select", menu: "menu", home: "home", top: "top_menu", play: "play_pause", back10: "skip_backward", fwd10: "skip_forward" }[a.slice(4)];
+      if (k) this._call("remote", "send_command", { entity_id: this._map.remote, command: k });
+    }
+  }
+
+  _styles() {
+    return HC_MEDIA_CSS + `
+      .hero.atv { background: linear-gradient(180deg, #e4e7ec, #eef0f3); padding-bottom: 16px; overflow: hidden; }
+      .hero.atv.on { background: linear-gradient(160deg, #1f2430, #12151c); }
+      .hero.atv.on .hero__title { color: #fff; }
+      .artbg { position: absolute; inset: -40px; background: var(--art) center / cover; filter: blur(30px) saturate(1.4) brightness(.55); }
+      .np { position: relative; display: flex; gap: 16px; align-items: center; padding: 58px 18px 0; }
+      .art { flex: none; width: 112px; height: 112px; border-radius: 12px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.35); background: #2a2f3a; }
+      .art.ph { display: grid; place-items: center; } .art.ph .ic { width: 44px; height: 44px; fill: #6b7587; }
+      .hero.atv.light .art.ph { background: #d8dde4; } .hero.atv.light .art.ph .ic { fill: #9aa4b2; }
+      .npt { flex: 1; min-width: 0; color: #fff; } .hero.atv.light .npt { color: #1c2b4a; }
+      .npa { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; opacity: .7; }
+      .npn { font-size: 19px; font-weight: 800; line-height: 1.2; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .nps { font-size: 13.5px; opacity: .75; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .prog { height: 4px; border-radius: 999px; background: rgba(255,255,255,.2); margin-top: 10px; overflow: hidden; } .prog i { display: block; height: 100%; background: #fff; }
+      .ptime { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .7; margin-top: 4px; font-variant-numeric: tabular-nums; }
+      .mctl { display: flex; align-items: center; gap: 10px; }
+      .mc { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: var(--hc-tile); }
+      .mc .ic { width: 20px; height: 20px; margin: 0 -6px; } .mc.big { width: 58px; height: 58px; background: var(--hc-blue); } .mc.big .ic { width: 30px; height: 30px; margin: 0; fill: #fff; }
+      .mc:hover { background: color-mix(in srgb, var(--hc-blue) 18%, transparent); } .mc.big:hover { background: #2a71c9; }`;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Gemeinsame Gestaltung
 // ---------------------------------------------------------------------------
 const HC_STYLES = `
@@ -4060,6 +4365,12 @@ class HcLightEditor extends HcSimpleEditor {
 class HcTvEditor extends HcSimpleEditor {
   static hint = "Findet den Fernseher der Integration „Philips TV“ samt Ambilight und Fernbedienung selbst. Im YAML-Editor: entity: media_player.…, ambilight: light.…, remote: remote.…";
 }
+class HcReceiverEditor extends HcSimpleEditor {
+  static hint = "Findet einen Onkyo-Receiver selbst. Im YAML-Editor: entity: media_player.…, zone2: media_player.… (oder false), source_names: { \"VIDEO2 ··· CBL/SAT\": \"Sat\" }.";
+}
+class HcAppleTvEditor extends HcSimpleEditor {
+  static hint = "Findet die Apple TV der Integration „Apple TV“ selbst. Im YAML-Editor: entity, remote, apps: [Netflix, ZDF, …] für die Schnellwahl.";
+}
 const hcDefine = (tag, cls) => { if (!customElements.get(tag)) customElements.define(tag, cls); };
 hcDefine("hc-weather-station-card", HcWeatherStationCard);
 hcDefine("hc-diskstation-card", HcDiskStationCard);
@@ -4077,6 +4388,10 @@ hcDefine("hc-camera-card", HcCameraCard);
 hcDefine("hc-vacuum-card", HcVacuumCard);
 hcDefine("hc-light-card", HcLightCard);
 hcDefine("hc-tv-card", HcTvCard);
+hcDefine("hc-receiver-card", HcReceiverCard);
+hcDefine("hc-receiver-card-editor", HcReceiverEditor);
+hcDefine("hc-appletv-card", HcAppleTvCard);
+hcDefine("hc-appletv-card-editor", HcAppleTvEditor);
 hcDefine("hc-tv-card-editor", HcTvEditor);
 hcDefine("hc-light-card-editor", HcLightEditor);
 hcDefine("hc-vacuum-card-editor", HcVacEditor);
@@ -4093,6 +4408,8 @@ for (const c of [
   { type: "hc-wallbox-card", name: "Ladestation (ha-cards)", description: "Tesla Wall Connector: Ladeleistung, Phasen, Ladevorgang, kWh heute/Monat/gesamt." },
   { type: "hc-printer-card", name: "Drucker (ha-cards)", description: "IPP-Drucker: Status und Tintenfüllstände mit Warnung." },
   { type: "hc-ventilation-card", name: "Lüftung (ha-cards)", description: "Lüftungsanlage: Modus wählen, Tagesplan aus den Zeitplänen, nächster Wechsel, Relaisprüfung." },
+  { type: "hc-receiver-card", name: "AV-Receiver (ha-cards)", description: "Onkyo-Receiver: An/Aus, Lautstärke, Eingang, Klangmodus, Zone 2." },
+  { type: "hc-appletv-card", name: "Apple TV (ha-cards)", description: "Apple TV: was gerade läuft mit Cover und Fortschritt, Wiedergabe, Apps, Fernbedienung." },
   { type: "hc-tv-card", name: "Fernseher (ha-cards)", description: "Philips TV: An/Aus, Lautstärke, Quelle, Ambilight mit Modi und Farbe, Fernbedienung mit Steuerkreuz." },
   { type: "hc-light-card", name: "Licht (ha-cards)", description: "Kompakte Lichtkarte für Hue-Räume: Ein/Aus, Helligkeit zum Ziehen, Weißtöne, Farbe, Hue-Szenen und einzelne Lampen." },
   { type: "hc-vacuum-card", name: "Saugroboter (ha-cards)", description: "Saugroboter mit Animation, Akku, Start/Pause/Station, Saugkraft, Reinigungsart, Grundriss mit Räumen zum Antippen und Verschleißteilen." },

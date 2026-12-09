@@ -180,6 +180,33 @@ type: custom:hc-camera-card
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.
 
+## AV-Receiver
+
+```yaml
+type: custom:hc-receiver-card
+title: Receiver
+```
+
+![](screenshots/receiver.png)
+
+- Receiver mit Display (Eingang, Klangmodus, Lautstärke) und Lautstärkeknopf
+- Ein/Aus, Lautstärke (ziehen oder ±), Stumm, Eingang, Klangmodus, Zone 2 an/aus
+- Eingänge der Onkyo-Integration werden lesbar gekürzt („VIDEO2 ··· CBL/SAT“ → „CBL/SAT“), eigene Namen mit
+  `source_names: { "VIDEO2 ··· CBL/SAT": Sat-Receiver }`
+
+## Apple TV
+
+```yaml
+type: custom:hc-appletv-card
+```
+
+![](screenshots/appletv.png)
+
+- Was gerade läuft: Cover (unscharf als Hintergrund), App, Titel, Serie/Interpret, Fortschritt mit Zeit
+- Zurück / Abspielen-Pause / Weiter, Lautstärke, Aufwecken/Ruhezustand
+- Apps mit einem Tipp starten (Schnellwahl über `apps: [Netflix, ZDF, …]`, „+n“ zeigt alle)
+- Fernbedienung: Steuerkreuz, Zurück, Home, Menü, Wiedergabe, ±10 s
+
 ## Fernseher
 
 ```yaml
@@ -344,7 +371,7 @@ Benötigt die Integration **AVM FRITZ!Box Tools**. Repeater werden übergangen; 
 ## Entwicklung
 
 `tools/preview.html` zeigt die Karten mit Beispieldaten im Browser
-(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams`, `vac`, `light` oder `tv`; Testbilder für `cams` und `vac` unter `tools/mock/`).
+(`?card=weather`, `nas`, `dw`, `wb`, `pr`, `fb`, `vent`, `waste`, `alarm`, `home`, `cams`, `vac`, `light`, `tv`, `rx` oder `atv`; Testbilder für `cams` und `vac` unter `tools/mock/`).
 
 Gestaltung angelehnt an die Karten von [BavarianData](https://github.com/JustChr/BavarianData) (MIT).
 
