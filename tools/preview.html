@@ -178,8 +178,8 @@ add('vacuum.wohnzimmer_robovac_unten', VC.state??'docked','vu',{platform:'eufy_c
 const vu=(id,v,o={})=>add(id,v,'vu',{platform:'eufy_clean_local',...o});
 vu('sensor.wohnzimmer_robovac_unten_battery',VC.bat??99,{attr:{device_class:'battery',unit_of_measurement:'%'}});
 vu('sensor.wohnzimmer_robovac_unten_status',VC.status??'Charging'); vu('sensor.wohnzimmer_robovac_unten_error',VC.err??'No error'); vu('sensor.wohnzimmer_robovac_unten_warning',VC.warn??'No warning');
-vu('sensor.wohnzimmer_robovac_unten_cleaning_area',VC.area??10); vu('sensor.wohnzimmer_robovac_unten_cleaning_time',VC.time??6);
 vu('sensor.wohnzimmer_robovac_unten_total_cleanings',742); vu('sensor.wohnzimmer_robovac_unten_total_cleaning_area',31798); vu('sensor.wohnzimmer_robovac_unten_total_cleaning_time','473.0');
+vu('sensor.wohnzimmer_robovac_unten_cleaning_area',VC.area??10); vu('sensor.wohnzimmer_robovac_unten_cleaning_time',VC.time??6);
 vu('sensor.wohnzimmer_robovac_unten_filter_remaining',97); vu('sensor.wohnzimmer_robovac_unten_side_brush_remaining',VC.side??50); vu('sensor.wohnzimmer_robovac_unten_rolling_brush_remaining',65); vu('sensor.wohnzimmer_robovac_unten_dust_bag_remaining',VC.bag??66);
 vu('select.wohnzimmer_robovac_unten_cleaning_type',VC.type??'Vacuum',{attr:{options:['Vacuum','Mop','Vacuum and mop','Vacuum then mop']}});
 vu('image.wohnzimmer_robovac_unten_map','2026-12-09T16:12:52Z',{attr:{entity_picture:'mock/vacmap.png?token=x',room_shapes:SHAPES}});

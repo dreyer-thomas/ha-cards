@@ -14,7 +14,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.8.4";
+const HC_VERSION = "0.8.5";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2694,7 +2694,7 @@ class HcCameraCard extends HcBaseCard {
 // ---------------------------------------------------------------------------
 const HC_VAC_ROLES = {
   battery: /^sensor\..*_battery(_level)?$/, status: /^sensor\..*_(task_)?status$/, error: /^sensor\..*_error(_message)?$/,
-  warning: /^sensor\..*_warning$/, area: /^sensor\..*_cleaning_area$/, time: /^sensor\..*_cleaning_time$/,
+  warning: /^sensor\..*_warning$/, area: /^sensor\.(?!.*_total_).*_cleaning_area$/, time: /^sensor\.(?!.*_total_).*_cleaning_time$/,
   total_count: /^sensor\..*_total_cleanings$/, total_area: /^sensor\..*_total_cleaning_area$/, total_time: /^sensor\..*_total_cleaning_time$/,
   filter: /^sensor\..*_filter_remaining$/, side_brush: /^sensor\..*_side_brush_remaining$/, rolling_brush: /^sensor\..*_rolling_brush_remaining$/,
   dust_bag: /^sensor\..*_dust_bag_remaining$/, mop: /^sensor\..*_mop(_pad)?_remaining$/, charging: /^binary_sensor\..*_charging$/,
