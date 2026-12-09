@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.4";
+const HC_VERSION = "0.11.5";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2693,6 +2693,7 @@ class HcCameraCard extends HcBaseCard {
     const name = this._streamName(i);
     const box = p.sr.querySelector(".vid");
     const done = (label) => {
+      if (!p.saved) { p.saved = true; setTimeout(() => this._saveSnap(i), 2500); }
       const w = p.sr.querySelector(".wait"); if (w) w.remove();
       const st = p.sr.querySelector(".st"); if (st) st.textContent = label;
     };
@@ -2834,11 +2835,14 @@ class HcCameraCard extends HcBaseCard {
   }
 
   // Livebild als Standbild auf dem Server sichern, damit es auf allen Geräten und nach dem Neuladen bleibt
+  // höchstens einmal pro Minute, ohne Fehlermeldung im Frontend (Eufy braucht dafür manchmal länger als die 10 s von Home Assistant)
   _saveSnap(i) {
     const base = this._snapBase();
     if (!base || base !== "/local/hc-cams/" || !this._streaming(i)) return Promise.resolve();
+    if (this._savedAt?.[i] && Date.now() - this._savedAt[i] < 60000) return Promise.resolve();
+    this._savedAt = { ...(this._savedAt || {}), [i]: Date.now() };
     const camId = this._map[`c${i}`];
-    return this._hass.callService("camera", "snapshot", { entity_id: camId, filename: `/config/www/hc-cams/${camId.split(".")[1]}.jpg` })
+    return this._hass.callService("camera", "snapshot", { entity_id: camId, filename: `/config/www/hc-cams/${camId.split(".")[1]}.jpg` }, undefined, false)
       .then(() => setTimeout(() => this._checkSnaps(), 1500)).catch(() => {});
   }
 
@@ -2849,7 +2853,8 @@ class HcCameraCard extends HcBaseCard {
     this._stopped = { ...(this._stopped || {}), [i]: Date.now() };
     this._last = ""; this._paint();
     if (!stop) return;
-    saving.then(() => this._hass.callService("button", "press", { entity_id: stop })).catch((err) => {
+    // höchstens 4 s auf das Standbild warten, dann stoppen (spart Akku)
+    Promise.race([saving, new Promise((res) => setTimeout(res, 4000))]).then(() => this._hass.callService("button", "press", { entity_id: stop }, undefined, false)).catch((err) => {
       // Eufy beendet Streams auch selbst; dann meldet der Stopp „not running“ – kein Fehler für uns
       const msg = err?.message || String(err);
       if (/not_running|not running/i.test(msg)) return;
