@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.0";
+const HC_VERSION = "0.11.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2663,6 +2663,26 @@ class HcCameraCard extends HcBaseCard {
     this._player = { host, sr, i, g };
   }
 
+  // Erst laden, wenn go2rtc Bilddaten von der Kamera bekommt – sonst bricht der Player mit „dial tcp …“ ab und versucht es nicht erneut
+  _waitProducer(i, g) {
+    const name = this._streamName(i);
+    const t0 = Date.now();
+    return new Promise((resolve) => {
+      const poll = () => {
+        if (!this._player || this._player.i !== i) { resolve(); return; }
+        if (Date.now() - t0 > 25000) { resolve(); return; }
+        fetch(`${g.base}api/streams?src=${encodeURIComponent(name)}`, { cache: "no-store", credentials: "same-origin" })
+          .then((r) => (r.ok ? r.json() : null)).then((s) => {
+            const prods = s?.producers || [];
+            if (prods.some((p) => (p.bytes_recv || 0) > 0 || (p.receivers || []).length)) { setTimeout(resolve, 300); return; }
+            const w = this._player?.sr.querySelector(".wait"); if (w && Date.now() - t0 > 1500) w.textContent = "Bild kommt gleich …";
+            setTimeout(poll, 400);
+          }).catch(() => setTimeout(poll, 600));
+      };
+      poll();
+    });
+  }
+
   // Player laden, sobald die Kamera sendet (+ kurze Pause, bis go2rtc die Bilddaten hat)
   _loadPlayer(i) {
     const p = this._player;
@@ -2698,7 +2718,7 @@ class HcCameraCard extends HcBaseCard {
       const useG = g && this._streamName(i);
       if (useG) this._openPlayer(i, g);
       const ready = () => {
-        if (useG) this._ingressSession().catch(() => {}).finally(() => setTimeout(() => this._loadPlayer(i), (this._config.player_delay ?? 1.5) * 1000));
+        if (useG) this._ingressSession().catch(() => {}).finally(() => this._waitProducer(i, g).then(() => this._loadPlayer(i)));
         else setTimeout(openHa, (this._config.open_delay ?? 6) * 1000);
       };
       if (!start || this._streaming(i)) { if (useG) ready(); else openHa(); return; }
