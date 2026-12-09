@@ -222,6 +222,7 @@ title: Fernseher
 - Fernbedienung: Steuerkreuz mit OK, Zurück, Home, Menü, TV, Sender ±, Wiedergabe, Info
 
 Findet Fernseher, Ambilight und Fernbedienung der Integration **Philips TV** selbst (`entity`, `ambilight`, `remote` zum Überschreiben).
+Läuft der Ton über einen Receiver: `show_volume: false`; ohne Fernbedienung: `show_remote: false`.
 
 ## Licht (Hue-Raum)
 

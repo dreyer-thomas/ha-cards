@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.13.1";
+const HC_VERSION = "0.13.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -3771,7 +3771,7 @@ class HcTvCard extends HcBaseCard {
     // Lautstärke
     const vol = Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) : null;
     const muted = a.is_volume_muted === true;
-    const volRow = on && (feat & 4 || feat & 1024) ? `
+    const volRow = on && this._config.show_volume !== false && (feat & 4 || feat & 1024) ? `
       <div class="tvrow">
         <button class="rb" data-action="mute" aria-label="${muted ? "Ton an" : "Stumm"}">${hcIcon(muted ? "mute" : "volume")}</button>
         ${feat & 4 && vol !== null ? `<div class="sl tvsl" data-slider="1" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuenow="${vol}" style="--p:${vol}%"><div class="slf"></div><span class="slt">${muted ? "stumm" : `${vol}`}</span></div>` : '<div style="flex:1"></div>'}
@@ -3798,7 +3798,7 @@ class HcTvCard extends HcBaseCard {
         </div>
       </div>` : "";
     // Fernbedienung
-    const rem = this._map.remote && on ? `
+    const rem = this._map.remote && on && this._config.show_remote !== false ? `
       <div class="lbl">Fernbedienung</div>
       <div class="remote">
         <div class="pad">
@@ -4398,7 +4398,7 @@ class HcLightEditor extends HcSimpleEditor {
   }
 }
 class HcTvEditor extends HcSimpleEditor {
-  static hint = "Findet den Fernseher der Integration „Philips TV“ samt Ambilight und Fernbedienung selbst. Im YAML-Editor: entity: media_player.…, ambilight: light.…, remote: remote.…";
+  static hint = "Findet den Fernseher der Integration „Philips TV“ samt Ambilight und Fernbedienung selbst. Im YAML-Editor: entity: media_player.…, ambilight: light.…, remote: remote.…, show_volume: false (Ton läuft über einen Receiver), show_remote: false (ohne Fernbedienung).";
 }
 class HcReceiverEditor extends HcSimpleEditor {
   static hint = "Findet einen Onkyo-Receiver selbst. Im YAML-Editor: entity: media_player.…, zone2: media_player.… (oder false), source_names: { \"VIDEO2 ··· CBL/SAT\": \"Sat\" }.";
