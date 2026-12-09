@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.3";
+const HC_VERSION = "0.11.4";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2700,16 +2700,31 @@ class HcCameraCard extends HcBaseCard {
     dbg(`WebRTC wird aufgebaut (${typeof RTCPeerConnection === "function" ? "RTC ok" : "kein RTC"})`);
     const fallback = (err) => {
       if (this._player !== p || p.fallback) return;
-      dbg(`WebRTC ging nicht${err ? `: ${err.message || err}` : ""} (Verbindung: ${p.pc?.connectionState || "–"}, ICE: ${p.pc?.iceConnectionState || "–"}) → go2rtc-Player`);
+      dbg(`Direktwiedergabe ging nicht${err ? `: ${err.message || err}` : ""} (Verbindung: ${p.pc?.connectionState || "–"}, ICE: ${p.pc?.iceConnectionState || "–"}) → go2rtc-Player`);
       p.fallback = true;
       try { p.pc?.close(); } catch (e) { /* egal */ }
       p.video?.remove();
       const ifr = document.createElement("iframe");
       ifr.allow = "autoplay; fullscreen";
-      ifr.src = `${p.g.base}stream.html?src=${encodeURIComponent(name)}&mode=webrtc,mse,hls`;
+      ifr.src = `${p.g.base}stream.html?src=${encodeURIComponent(name)}&mode=${typeof RTCPeerConnection === "function" ? "webrtc,mse,hls" : "mse,hls"}`;
       ifr.addEventListener("load", () => setTimeout(() => { ifr.classList.add("on"); done("live"); }, 800));
       box.appendChild(ifr);
     };
+    // Home-Assistant-App (WKWebView) hat kein WebRTC: dort HLS von go2rtc direkt im Videofeld (Safari-Technik kann HLS selbst)
+    if (typeof RTCPeerConnection !== "function") {
+      const v = document.createElement("video");
+      v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", "");
+      if (!v.canPlayType("application/vnd.apple.mpegurl")) { fallback(new Error("kein WebRTC, kein HLS")); return; }
+      p.video = v;
+      box.appendChild(v);
+      dbg("kein WebRTC in dieser App → HLS");
+      v.addEventListener("playing", () => { v.classList.add("on"); done("live"); dbg("HLS läuft"); }, { once: true });
+      v.addEventListener("error", () => fallback(new Error(`HLS: ${v.error?.message || v.error?.code || "Fehler"}`)), { once: true });
+      v.src = `${p.g.base}api/stream.m3u8?src=${encodeURIComponent(name)}`;
+      v.play().catch(() => {});
+      setTimeout(() => { if (this._player === p && !v.classList.contains("on")) fallback(new Error("HLS Zeitüberschreitung")); }, 15000);
+      return;
+    }
     try {
       const v = document.createElement("video");
       v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.controls = false;
