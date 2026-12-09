@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.10.0";
+const HC_VERSION = "0.10.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2503,7 +2503,7 @@ class HcCameraCard extends HcBaseCard {
     const p = info("person"), m = info("motion");
     if (p?.on) return { kind: "person", ...p };
     if (m?.on) return { kind: "motion", ...m };
-    const img = this._st(`c${i}_image`);
+    const img = this._config.event_image ? this._st(`c${i}_image`) : null;
     const ti = img ? Date.parse(img.state) : NaN;
     const ev = [];
     if (p) ev.push({ kind: "person", ...p });
@@ -2693,7 +2693,7 @@ class HcCameraCard extends HcBaseCard {
     const tiles = cams.map((c) => {
       const i = c.i;
       const cam = this._st(`c${i}`);
-      const img = this._st(`c${i}_image`);
+      const img = this._config.event_image ? this._st(`c${i}_image`) : null;
       const hasImg = img && Number.isFinite(Date.parse(img.state));
       const streaming = this._streaming(i);
       // Eufy-Cloud-Vorschaubilder sind verschlüsselt und oft unbrauchbar: Kamerabild nur während eines Streams (dann ein echtes Standbild)
