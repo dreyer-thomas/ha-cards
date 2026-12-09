@@ -14,7 +14,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.8.0";
+const HC_VERSION = "0.8.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2861,16 +2861,27 @@ class HcVacuumCard extends HcBaseCard {
   _roomsHtml(active, busy) {
     const rooms = (this._rooms || []).filter((r) => r.button);
     const shapes = this._shapes();
-    const mapSt = this._st("live_map") || this._st("map");
+    // Kartenbild: beim Saugen die Live-Karte (mit Roboterposition), sonst das gespeicherte Bild
+    const live = this._st("live_map"), still = this._st("map");
+    const mapSt = (busy && live?.attributes.entity_picture ? live : null) || (still?.attributes.entity_picture ? still : live);
     const hasImg = !!mapSt?.attributes.entity_picture;
     if (!rooms.length && !hasImg) return "";
     const color = (i) => HC_ROOM_COLORS[i % HC_ROOM_COLORS.length];
-    const showImg = this._showImg && hasImg;
-    const toggle = hasImg && shapes.length ? `<button class="mtog" data-action="mapimg">${hcIcon("map")}${showImg ? "Grundriss" : "Originalkarte"}</button>` : "";
+    const mode = this._mapMode || (this._config.map_style === "plan" ? "plan" : "image");
+    const showImg = hasImg && (mode === "image" || !shapes.length);
+    const toggle = hasImg && shapes.length ? `<button class="mtog" data-action="mapimg">${hcIcon("map")}${showImg ? "Grundriss" : "Kartenbild"}</button>` : "";
     let body = "";
-    if (showImg || (hasImg && !shapes.length)) {
-      const src = `${mapSt.attributes.entity_picture}${mapSt.entity_id.startsWith("image.") ? `&t=${encodeURIComponent(mapSt.state)}` : `&t=${Math.floor(Date.now() / 30000)}`}`;
-      body = `<div class="mimg"><img src="${hcEsc(src)}" alt="Karte" onerror="this.closest('.msec').style.display='none'"></div>`;
+    if (showImg) {
+      const src = `${mapSt.attributes.entity_picture}${mapSt.entity_id.startsWith("image.") ? `&t=${encodeURIComponent(mapSt.state)}` : `&t=${Math.floor(Date.now() / 15000)}`}`;
+      // Raumumrisse liegen unsichtbar über dem Bild (gleiche Koordinaten 0…1) – antippen saugt den Raum
+      const W = 1000, H = 1000 * (this._aspect || 1);
+      const ov = shapes.map((s, i) => {
+        const room = rooms.find((r) => (s.id !== undefined && r.id === s.id) || r.name === s.name);
+        if (!room) return "";
+        const d = `M${s.points.map((p) => `${(p[0] * W).toFixed(1)} ${(p[1] * H).toFixed(1)}`).join("L")}Z`;
+        return `<g class="room ov tap ${active && s.name === active ? "on" : ""}" style="--rc:${color(i)}" data-action="room:${rooms.indexOf(room)}" role="button" tabindex="0" aria-label="${hcEsc(s.name)} saugen"><path d="${d}"/></g>`;
+      }).join("");
+      body = `<div class="mimg"><img src="${hcEsc(src)}" alt="Karte" onerror="this.closest('.msec').style.display='none'">${ov ? `<svg viewBox="0 0 ${W} ${H.toFixed(0)}" preserveAspectRatio="none">${ov}</svg>` : ""}</div>`;
     } else if (shapes.length) {
       const asp = this._aspect || 1;
       const W = 1000, H = 1000 * asp;
@@ -2984,7 +2995,10 @@ class HcVacuumCard extends HcBaseCard {
       if (this._map.find) this._call("switch", "turn_on", { entity_id: this._map.find });
       else this._call("vacuum", "locate", { entity_id: vac });
     } else if (a === "empty") this._call("button", "press", { entity_id: this._map.empty });
-    else if (a === "mapimg") { this._showImg = !this._showImg; this._last = ""; this._paint(); }
+    else if (a === "mapimg") {
+      const cur = this._mapMode || (this._config.map_style === "plan" ? "plan" : "image");
+      this._mapMode = cur === "plan" ? "image" : "plan"; this._last = ""; this._paint();
+    }
     else if (a.startsWith("fan:")) this._call("vacuum", "set_fan_speed", { entity_id: vac, fan_speed: a.slice(4) });
     else if (a.startsWith("type:")) this._call("select", "select_option", { entity_id: this._map.clean_type, option: a.slice(5) });
     else if (a.startsWith("room:")) {
@@ -3056,7 +3070,12 @@ class HcVacuumCard extends HcBaseCard {
       .room:focus { outline: none; }
       .room.on path { fill: color-mix(in srgb, var(--rc) 55%, transparent); animation: hc-vroom 1.6s ease-in-out infinite; }
       @keyframes hc-vroom { 50% { fill: color-mix(in srgb, var(--rc) 25%, transparent); } }
-      .mimg { border-radius: 14px; overflow: hidden; background: #fff; } .mimg img { display: block; width: 100%; height: auto; max-height: 340px; object-fit: contain; }
+      .mimg { position: relative; border-radius: 14px; overflow: hidden; background: #fff; max-width: 420px; margin: 0 auto; }
+      .mimg img { display: block; width: 100%; height: auto; }
+      .mimg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .room.ov path { fill: transparent; stroke: none; }
+      .room.ov.tap:hover path, .room.ov.tap:focus-visible path { fill: color-mix(in srgb, var(--rc) 28%, transparent); stroke: var(--rc); stroke-width: 4; }
+      .room.ov.on path { fill: color-mix(in srgb, var(--rc) 35%, transparent); stroke: var(--rc); stroke-width: 4; }
       .rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
       .rchip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: var(--hc-tile); font-size: 13.5px; font-weight: 600; }
       .rchip i { width: 9px; height: 9px; border-radius: 50%; background: var(--rc); }

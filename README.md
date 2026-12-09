@@ -175,7 +175,8 @@ entity: vacuum.wohnzimmer_robovac_unten
 - Akku, Fläche und Dauer der aktuellen bzw. letzten Reinigung
 - Saugen / Pause / Weiter, Stopp, zur Station, Finden, Staub absaugen (je nach Gerät)
 - Saugkraft und Reinigungsart (Saugen, Wischen, Beides, Erst saugen) direkt umschalten
-- Grundriss aus den Raumumrissen der Karte; Tipp auf einen Raum saugt ihn (mit Rückfrage), umschaltbar auf die Originalkarte
+- Kartenbild des Roboters (beim Saugen die Live-Karte); Tipp auf einen Raum im Bild oder unten saugt ihn (mit Rückfrage).
+  Umschaltbar auf einen gezeichneten Grundriss, als Standard mit `map_style: plan`
 - Verschleißteile (Filter, Bürsten, Staubbeutel) mit Restanteil, gelb unter 30 %, rot unter 10 %; Fehler und Warnungen unten
 
 Je Saugroboter eine Karte. Akku, Sensoren, Karte und Raumtasten (`button.…_clean_<raum>`) gehören zum selben Gerät und werden selbst gefunden
