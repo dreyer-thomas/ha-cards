@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.11.1";
+const HC_VERSION = "0.11.2";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2648,7 +2648,8 @@ class HcCameraCard extends HcBaseCard {
       .x:hover { background: #d9534f; }
       .vid { position: relative; aspect-ratio: 16 / 9; max-height: calc(100vh - 90px); width: 100%; border-radius: 14px; overflow: hidden; background: #000 center / contain no-repeat; }
       iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; opacity: 0; transition: opacity .3s; }
-      iframe.on { opacity: 1; }
+      iframe.on, video.on { opacity: 1; }
+      video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; opacity: 0; transition: opacity .3s; }
       .wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 10px; background: rgba(0,0,0,.55); }
     </style>
     <div class="bg"><div class="box">
@@ -2683,27 +2684,57 @@ class HcCameraCard extends HcBaseCard {
     });
   }
 
-  // Player laden, sobald die Kamera sendet (+ kurze Pause, bis go2rtc die Bilddaten hat)
+  // Player: direkt per WebRTC an go2rtc (läuft auch in Safari und der Home-Assistant-App); klappt das nicht, der go2rtc-Webplayer
   _loadPlayer(i) {
     const p = this._player;
     if (!p || p.i !== i || p.loaded) return;
     p.loaded = true;
     const name = this._streamName(i);
-    const ifr = document.createElement("iframe");
-    ifr.allow = "autoplay; fullscreen";
-    ifr.src = `${p.g.base}stream.html?src=${encodeURIComponent(name)}&mode=webrtc,mse`;
-    ifr.addEventListener("load", () => setTimeout(() => {
-      ifr.classList.add("on");
+    const box = p.sr.querySelector(".vid");
+    const done = (label) => {
       const w = p.sr.querySelector(".wait"); if (w) w.remove();
-      const st = p.sr.querySelector(".st"); if (st) st.textContent = "live";
-    }, 800));
-    p.sr.querySelector(".vid").appendChild(ifr);
+      const st = p.sr.querySelector(".st"); if (st) st.textContent = label;
+    };
+    const fallback = () => {
+      if (this._player !== p || p.fallback) return;
+      p.fallback = true;
+      try { p.pc?.close(); } catch (e) { /* egal */ }
+      p.video?.remove();
+      const ifr = document.createElement("iframe");
+      ifr.allow = "autoplay; fullscreen";
+      ifr.src = `${p.g.base}stream.html?src=${encodeURIComponent(name)}&mode=webrtc,mse,hls`;
+      ifr.addEventListener("load", () => setTimeout(() => { ifr.classList.add("on"); done("live"); }, 800));
+      box.appendChild(ifr);
+    };
+    try {
+      const v = document.createElement("video");
+      v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.controls = false;
+      box.appendChild(v);
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      p.pc = pc; p.video = v;
+      pc.addTransceiver("video", { direction: "recvonly" });
+      pc.addTransceiver("audio", { direction: "recvonly" });
+      const ms = new MediaStream();
+      v.srcObject = ms;
+      pc.ontrack = (ev) => { ms.addTrack(ev.track); v.play().catch(() => {}); };
+      v.addEventListener("playing", () => { v.classList.add("on"); done("live"); }, { once: true });
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => new Promise((res) => {
+        if (pc.iceGatheringState === "complete") { res(); return; }
+        const to = setTimeout(res, 1500);
+        pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(to); res(); } });
+      })).then(() => fetch(`${p.g.base}api/webrtc?src=${encodeURIComponent(name)}`, { method: "POST", body: pc.localDescription.sdp, credentials: "same-origin" }))
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`go2rtc ${r.status}`))))
+        .then((sdp) => pc.setRemoteDescription({ type: "answer", sdp }))
+        .catch(fallback);
+      setTimeout(() => { if (this._player === p && !v.classList.contains("on")) fallback(); }, 10000);
+    } catch (e) { fallback(); }
   }
 
   _closePlayer(stop) {
     const p = this._player;
     if (!p) return;
     this._player = null;
+    try { p.pc?.close(); } catch (e) { /* egal */ }
     clearInterval(this._ingTimer);
     document.removeEventListener("keydown", this._escKey);
     p.host.remove();
