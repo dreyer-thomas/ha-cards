@@ -207,6 +207,8 @@ type: custom:hc-appletv-card
 - Apps mit einem Tipp starten (Schnellwahl über `apps: [Netflix, ZDF, …]`, „+n“ zeigt alle)
 - Fernbedienung: Steuerkreuz, Zurück, Home, Menü, Wiedergabe, ±10 s
 
+Mit tvOS 26 meldet das Apple TV die laufende App oft nicht zurück an Home Assistant. Die Karte merkt sich deshalb die zuletzt über sie gestartete App (je Gerät im Browser) und zeigt diese an, bis Home Assistant eine andere App meldet, das Apple TV schlafen geht oder 12 Stunden vergangen sind.
+
 ## Fernseher
 
 ```yaml

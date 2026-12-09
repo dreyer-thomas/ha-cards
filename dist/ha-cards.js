@@ -18,7 +18,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.13.2";
+const HC_VERSION = "0.13.3";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -4168,12 +4168,14 @@ class HcAppleTvCard extends HcMediaBase {
     const st = this._st("mp"), a = st.attributes;
     const on = !hcOff(st), unav = st.state === "unavailable";
     const feat = a.supported_features || 0;
-    const playing = st.state === "playing";
-    const pic = a.entity_picture && on && (a.media_title || a.app_name) ? a.entity_picture : "";
+    const ov = this._override(a, on);
+    const appName = ov ? ov.app : a.app_name;
+    const playing = !ov && st.state === "playing";
+    const pic = !ov && a.entity_picture && on && (a.media_title || a.app_name) ? a.entity_picture : "";
     const name = this._config.title || "Apple TV";
-    const title = a.media_title || (on ? a.app_name || "Startbildschirm" : "");
-    const sub = on ? [a.media_artist || a.media_series_title, a.media_album_name, a.media_title && a.app_name].filter(Boolean).join(" · ") : "";
-    const dur = a.media_duration, pos = a.media_position;
+    const title = ov ? ov.app || "Startbildschirm" : a.media_title || (on ? a.app_name || "Startbildschirm" : "");
+    const sub = ov ? "" : on ? [a.media_artist || a.media_series_title, a.media_album_name, a.media_title && a.app_name].filter(Boolean).join(" · ") : "";
+    const dur = ov ? null : a.media_duration, pos = ov ? null : a.media_position;
     const posNow = Number.isFinite(pos) ? pos + (playing && a.media_position_updated_at ? (Date.now() - Date.parse(a.media_position_updated_at)) / 1000 : 0) : null;
     const pct = on && Number.isFinite(dur) && dur > 0 && posNow !== null ? Math.min(100, (posNow / dur) * 100) : null;
     const t = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:` : "") + `${String(Math.floor((s % 3600) / 60)).padStart(s >= 3600 ? 2 : 1, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -4188,7 +4190,7 @@ class HcAppleTvCard extends HcMediaBase {
         <div class="np">
           ${pic ? `<img class="art" src="${hcEsc(pic)}" alt="">` : `<div class="art ph">${hcIcon("tv")}</div>`}
           <div class="npt">
-            <div class="npa">${hcEsc(on ? (a.app_name || "Apple TV") : unav ? "nicht erreichbar" : "Standby")}</div>
+            <div class="npa">${hcEsc(on ? (ov ? "Apple TV" : appName || "Apple TV") : unav ? "nicht erreichbar" : "Standby")}</div>
             <div class="npn">${hcEsc(on ? title : "Apple TV schläft")}</div>
             ${sub ? `<div class="nps">${hcEsc(sub)}</div>` : ""}
             ${pct !== null ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="ptime"><span>${t(posNow)}</span><span>${t(dur)}</span></div>` : ""}
@@ -4205,7 +4207,7 @@ class HcAppleTvCard extends HcMediaBase {
           <button class="pwr ${on ? "on" : ""}" data-action="power" aria-label="${on ? "Ruhezustand" : "Aufwecken"}" ${unav ? "disabled" : ""}>${hcIcon("power")}</button>
         </div>
         ${on ? hcVolRow(st, feat) : ""}
-        ${apps.length || all.length ? `<div class="lbl">Apps</div><div class="chips">${apps.map((x) => `<button class="chip ${x === a.app_name || x === a.source ? "sel" : ""}" data-action="src:${hcEsc(x)}">${hcEsc(x)}</button>`).join("")}
+        ${apps.length || all.length ? `<div class="lbl">Apps</div><div class="chips">${apps.map((x) => `<button class="chip ${ov ? (x === ov.app ? "sel" : "") : x === a.app_name || x === a.source ? "sel" : ""}" data-action="src:${hcEsc(x)}">${hcEsc(x)}</button>`).join("")}
           ${this._allApps ? all.map((x) => `<button class="chip" data-action="src:${hcEsc(x)}">${hcEsc(x)}</button>`).join("") : ""}
           ${all.length ? `<button class="chip more" data-action="allapps">${this._allApps ? "weniger" : `+${all.length}`}</button>` : ""}</div>` : ""}
         ${this._map.remote && on ? `<div class="lbl">Fernbedienung</div>${hcPad([["menu", "Zurück"], ["home", "Home"], ["top", "Menü"], ["play", `${hcIcon("play")}${hcIcon("pause")}`], ["back10", "− 10 s"], ["fwd10", "+ 10 s"]])}` : ""}
@@ -4214,6 +4216,22 @@ class HcAppleTvCard extends HcMediaBase {
 
   disconnectedCallback() { clearInterval(this._tick); this._tick = null; }
 
+  // Das Apple TV meldet unter tvOS 26 die laufende App nicht zuverlässig an HA.
+  // Darum merkt sich die Karte die zuletzt hier gestartete App, solange HA nichts Neueres meldet.
+  _ovKey() { return `hc-atv-launch:${this._map.mp}`; }
+  _override(a, on) {
+    if (this._ov === undefined) { try { this._ov = JSON.parse(localStorage.getItem(this._ovKey()) || "null"); } catch (e) { this._ov = null; } }
+    const ov = this._ov;
+    if (!ov) return null;
+    if (!on || (a.app_id || "") !== ov.base || Date.now() - ov.ts > 12 * 3600e3) { this._setOv(null); return null; }
+    return ov;
+  }
+  _setOv(app) {
+    const a = this._st("mp")?.attributes || {};
+    this._ov = app === null ? null : { app, base: a.app_id || "", ts: Date.now() };
+    try { this._ov ? localStorage.setItem(this._ovKey(), JSON.stringify(this._ov)) : localStorage.removeItem(this._ovKey()); } catch (e) { /* egal */ }
+  }
+
   _action(a) {
     const id = this._map.mp;
     if (a === "power") {
@@ -4221,6 +4239,8 @@ class HcAppleTvCard extends HcMediaBase {
       else this._mediaAction(a, "mp");
       return;
     }
+    if (a.startsWith("src:")) { this._setOv(a.slice(4)); this._last = ""; this._paint(); }
+    else if (a === "key:home") { this._setOv(""); this._last = ""; this._paint(); }
     if (this._mediaAction(a, "mp")) return;
     if (a === "playpause") this._call("media_player", "media_play_pause", { entity_id: id });
     else if (a === "next") this._call("media_player", "media_next_track", { entity_id: id });
