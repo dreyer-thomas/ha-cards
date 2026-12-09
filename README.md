@@ -156,6 +156,20 @@ type: custom:hc-camera-card
 - Alarmmodus der Basis umschalten (Aus / Zuhause / Abwesend), Hinweis bei ausgelöstem Alarm
 - Tipp auf eine Kamera startet das Livebild (P2P) und öffnet es, sobald es läuft; „LIVE“ mit ■ zum Beenden,
   automatisches Ende nach `live_minutes` (Standard 3, 0 = nie). Benötigt die App **go2rtc** (AlexxIT)
+- Letztes Bild bleibt stehen: Beim Beenden eines Livebilds speichert die Karte ein Standbild unter `/config/www/hc-cams/<kamera>.jpg`;
+  die Karte zeigt das jüngste Bild mit „Bild vor 12 min“. Regelmäßige Bilder liefert ein Skript, das kurz den Stream startet:
+
+```yaml
+# Skript „Kamera-Schnappschuss“ (Feld camera), aufgerufen z. B. alle 30 min per Automation
+- action: button.press               # button.<kamera>_start_p2p_stream
+- wait_template: "{{ is_state(camera, 'streaming') }}"
+- delay: 8
+- action: camera.snapshot
+  data: { filename: "/config/www/hc-cams/{{ camera.split('.')[1] }}.jpg" }
+- action: button.press               # button.<kamera>_stop_p2p_stream
+```
+
+  Anderer Ordner: `snapshot_url: /local/…/`, abschalten mit `snapshot_url: false`.
 
 Findet die Kameras der Integration **Eufy Security** (eufy-security-ws) selbst. Akku, WLAN, Stream-Status und die Tasten „Start/Stop P2P Stream“ sind dort
 anfangs deaktiviert und müssen in den Entitäten eingeschaltet werden. Andere Kameras: `cameras: [camera.…]`, `alarm: alarm_control_panel.…`.

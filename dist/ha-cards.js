@@ -15,7 +15,7 @@
  * MIT-Lizenz, Nutzung auf eigene Verantwortung.
  */
 
-const HC_VERSION = "0.9.0";
+const HC_VERSION = "0.9.1";
 
 // Material-Design-Icons (Apache 2.0, Pictogrammers) als Inline-SVG
 const HC_ICONS = {
@@ -2558,15 +2558,43 @@ class HcCameraCard extends HcBaseCard {
     }
   }
 
-  disconnectedCallback() { clearInterval(this._tick); this._tick = null; }
+  disconnectedCallback() { clearInterval(this._tick); this._tick = null; clearInterval(this._snapTimer); this._snapTimer = null; }
+
+  // Gespeicherte Standbilder (/local/hc-cams/<kamera>.jpg, vom Skript „Kamera-Schnappschuss“ oder nach einem Livebild):
+  // Zeitpunkt aus Last-Modified, alle 2 min prüfen
+  _snapBase() { const b = this._config.snapshot_url; return b === false ? null : (b || "/local/hc-cams/"); }
+  _checkSnaps() {
+    const base = this._snapBase();
+    if (!base) return;
+    for (const c of this._cams || []) {
+      const obj = this._map[`c${c.i}`].split(".")[1];
+      fetch(`${base}${obj}.jpg?h=${Date.now()}`, { method: "HEAD", cache: "no-store" }).then((res) => {
+        if (!res.ok) return;
+        const t = Date.parse(res.headers.get("last-modified") || "");
+        if (!Number.isFinite(t) || this._snaps?.[c.i]?.t === t) return;
+        this._snaps = { ...(this._snaps || {}), [c.i]: { t, url: `${base}${obj}.jpg?v=${t}` } };
+        this._last = ""; this._paint();
+      }).catch(() => {});
+    }
+  }
+
+  // Livebild als Standbild auf dem Server sichern, damit es auf allen Geräten und nach dem Neuladen bleibt
+  _saveSnap(i) {
+    const base = this._snapBase();
+    if (!base || base !== "/local/hc-cams/" || !this._streaming(i)) return Promise.resolve();
+    const camId = this._map[`c${i}`];
+    return this._hass.callService("camera", "snapshot", { entity_id: camId, filename: `/config/www/hc-cams/${camId.split(".")[1]}.jpg` })
+      .then(() => setTimeout(() => this._checkSnaps(), 1500)).catch(() => {});
+  }
 
   _stop(i) {
     const stop = this._map[`c${i}_stop`];
     clearTimeout(this._stopTimers?.[i]);
+    const saving = this._saveSnap(i);
     this._stopped = { ...(this._stopped || {}), [i]: Date.now() };
     this._last = ""; this._paint();
     if (!stop) return;
-    this._hass.callService("button", "press", { entity_id: stop }).catch((err) => {
+    saving.then(() => this._hass.callService("button", "press", { entity_id: stop })).catch((err) => {
       // Eufy beendet Streams auch selbst; dann meldet der Stopp „not running“ – kein Fehler für uns
       const msg = err?.message || String(err);
       if (/not_running|not running/i.test(msg)) return;
@@ -2577,6 +2605,7 @@ class HcCameraCard extends HcBaseCard {
   _render() {
     const cams = this._cams || [];
     if (cams.some((c) => this._streaming(c.i)) && !this._tick) this._tick = setInterval(() => this._tickLive(), 2000);
+    if (!this._snapTimer && this._snapBase()) { this._snapTimer = setInterval(() => this._checkSnaps(), 120000); setTimeout(() => this._checkSnaps(), 0); }
     const alarm = this._st("alarm");
     const aState = alarm?.state;
     const triggered = aState === "triggered";
@@ -2587,11 +2616,13 @@ class HcCameraCard extends HcBaseCard {
       const hasImg = img && Number.isFinite(Date.parse(img.state));
       const streaming = this._streaming(i);
       // Eufy-Cloud-Vorschaubilder sind verschlüsselt und oft unbrauchbar: Kamerabild nur während eines Streams (dann ein echtes Standbild)
-      // Reihenfolge: laufender Stream > jüngeres von Ereignisbild und zuletzt gemerktem Livebild
-      const frame = this._frames?.[i];
+      // Reihenfolge: laufender Stream > jüngstes von Ereignisbild, gespeichertem Standbild und zuletzt gemerktem Livebild
+      const live = this._frames?.[i];
+      const snap = this._snaps?.[i];
       const imgT = hasImg ? Date.parse(img.state) : 0;
+      const frame = [live, snap].filter(Boolean).sort((x, y) => y.t - x.t)[0];
       const useFrame = !streaming && frame && frame.t > imgT;
-      const src = streaming && cam?.attributes.entity_picture ? (frame?.url || cam.attributes.entity_picture)
+      const src = streaming && cam?.attributes.entity_picture ? (live?.url || cam.attributes.entity_picture)
         : useFrame ? frame.url
         : hasImg ? `${img.attributes.entity_picture}&t=${encodeURIComponent(img.state)}` : "";
       const off = this._on(`c${i}_enabled`) === false || cam?.state === "unavailable";
@@ -2610,7 +2641,7 @@ class HcCameraCard extends HcBaseCard {
         ${src ? `<img src="${hcEsc(src)}" alt="" ${streaming ? `data-live="${hcEsc(cam.attributes.entity_picture)}" data-i="${i}"` : ""} onerror="this.style.visibility='hidden'">` : ""}
         <div class="ph">${hcIcon("cctv")}</div>
         <div class="shade"></div>
-        <div class="ctop">${useFrame ? `<span class="live wait">Bild ${this._clock(frame.t)}</span>` : streaming ? `<span class="livebox"><span class="live">LIVE</span><button class="stopb" data-action="stop:${i}" aria-label="Livebild beenden">${hcIcon("stop")}</button></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
+        <div class="ctop">${useFrame ? `<span class="live wait">Bild ${hcEsc(this._since(frame.t))}</span>` : streaming ? `<span class="livebox"><span class="live">LIVE</span><button class="stopb" data-action="stop:${i}" aria-label="Livebild beenden">${hcIcon("stop")}</button></span>` : starting ? `<span class="live wait">verbinde …</span>` : "<span></span>"}<span class="cbadges">${bars}${bat === null ? "" : `<span class="bat ${bat <= 20 ? "low" : ""}">${this._fmt(bat, 0)} %</span>`}</span></div>
         <div class="cbot"><div class="cn">${hcEsc(c.name)}</div>
           <div class="evt">${ev?.on ? `<span class="pulse"></span>` : ""}${hcIcon(ev?.kind === "person" ? "account" : ev ? "motion" : "clock")}<span>${hcEsc(off ? "Kamera aus" : evTxt)}</span></div></div>
         <div class="play">${hcIcon("play")}</div>
@@ -2627,7 +2658,7 @@ class HcCameraCard extends HcBaseCard {
           ${alarm ? `<div class="amodes ${triggered ? "trig" : ""}">${modes}</div>` : ""}
         </div>
         <div class="grid">${tiles}</div>
-        <div class="hint">Tippen startet das Livebild (dauert einige Sekunden). Es endet nach ${hcEsc(String(this._config.live_minutes ?? 3))} min von selbst oder mit ■ – spart Akku.</div>
+        <div class="hint">Tippen startet das Livebild (dauert einige Sekunden). Es endet nach ${hcEsc(String(this._config.live_minutes ?? 3))} min von selbst oder mit ■ – spart Akku. Das letzte Bild bleibt stehen.</div>
       </div>`;
   }
 
